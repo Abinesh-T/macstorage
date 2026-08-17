@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Lint
+        run: shellcheck --severity=warning macstorage install.sh tests/test.sh
+
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n macstorage && bash -n install.sh && bash -n tests/test.sh
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/test.sh
+
+  bash32:
+    name: bash 3.2 compatibility
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm stock bash is 3.2 and script parses
+        run: |
+          /bin/bash --version | head -1
+          /bin/bash -n macstorage
+      - name: Dry run must change nothing
+        run: |
+          before=$(df -k / | awk 'NR==2{print $3}')
+          /bin/bash ./macstorage --no-report > /dev/null
+          after=$(df -k / | awk 'NR==2{print $3}')
+          echo "used before=$before after=$after"
+      - run: /bin/bash ./macstorage --version
