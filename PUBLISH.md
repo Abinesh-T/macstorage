@@ -45,16 +45,25 @@ Topics: `macos` `cleaner` `disk-space` `cli` `bash` `developer-tools`
 
 ## 5. Set up the Homebrew tap
 
-Create a second repo named exactly `homebrew-tap`, then:
+Full walkthrough: **[docs/HOMEBREW.md](docs/HOMEBREW.md)**. Short version —
+tag and release *first*, because the formula needs the tarball's checksum:
 
 ```bash
-mkdir -p homebrew-tap/Formula
-cp Formula/macstorage.rb homebrew-tap/Formula/
-# fill in the sha256 of the v1.0.0 release tarball:
-curl -fsSL https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.gz | shasum -a 256
+git tag -a v1.0.0 -m "v1.0.0" && git push --tags   # release workflow runs
+scripts/bump-formula.sh 1.0.0                      # fills in url + sha256
 ```
 
-Then `brew install abinesh-t/tap/macstorage` works for everyone.
+Then create a second repo named exactly `homebrew-tap` (the `homebrew-`
+prefix is mandatory), copy `Formula/macstorage.rb` into its `Formula/`
+directory, and push. Verify before announcing:
+
+```bash
+brew install abinesh-t/tap/macstorage
+brew audit --strict --online macstorage
+```
+
+Until that repo exists, the `brew install` line in your README doesn't work —
+so either finish this step or remove that section.
 
 ## 6. Things worth doing before you promote it
 

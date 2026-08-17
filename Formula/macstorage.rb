@@ -40,7 +40,16 @@ class Macstorage < Formula
   test do
     assert_match "macstorage", shell_output("#{bin}/macstorage --version")
     assert_match "THE SHORT VERSION", shell_output("#{bin}/macstorage --help")
-    # a bare run must be a dry run and must exit cleanly
-    assert_match "dry run", shell_output("#{bin}/macstorage --no-report")
+
+    # Point HOME at the test sandbox. Without this, `brew test` would run a
+    # full `du` sweep of the user's real home directory - slow, and rude.
+    ENV["HOME"] = testpath
+    (testpath/".Trash").mkpath
+    (testpath/".Trash/junk").write("x" * 1024)
+
+    out = shell_output("#{bin}/macstorage --no-report")
+    assert_match "dry run", out
+    # the defining guarantee: a bare run must not delete anything
+    assert_predicate testpath/".Trash/junk", :exist?
   end
 end
