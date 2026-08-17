@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify the tag matches VERSION in the script
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          ver=$(grep -m1 '^VERSION=' macstorage | cut -d'"' -f2)
+          echo "tag=$tag script=$ver"
+          [ "$tag" = "$ver" ] || {
+            echo "::error::tag $tag does not match VERSION=$ver in macstorage"
+            exit 1
+          }
+
+      - name: Run tests before releasing
+        run: bash tests/test.sh
+
+      - name: Build checksums
+        run: |
+          shasum -a 256 macstorage install.sh > SHA256SUMS
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz" -o src.tar.gz
+          echo "tarball sha256 (for the Homebrew formula):"
+          shasum -a 256 src.tar.gz | tee -a SHA256SUMS
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            macstorage
+            SHA256SUMS
+          generate_release_notes: true
+          body: |
+            Install:
+
+            ```bash
+            brew install abinesh-t/tap/macstorage
+            ```
+
+            or
+
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
+            ```
+
+            Verify what you downloaded with `shasum -a 256 -c SHA256SUMS`.
+            Nothing is deleted without `--apply`.

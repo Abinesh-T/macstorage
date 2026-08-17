@@ -104,6 +104,20 @@ cd macstorage && ./macstorage
 
 Requires macOS and the stock `/bin/bash` (3.2). No dependencies.
 
+### Uninstall
+
+Nothing is installed outside these paths, and no background agent is ever
+registered:
+
+```bash
+rm -f ~/.local/bin/macstorage      # or: brew uninstall macstorage
+rm -rf ~/.config/macstorage        # saved settings and past reports
+```
+
+If you used `--install` or `--link`, remove the marked blocks from `~/.zshrc`
+(they're fenced with `# >>> macstorage`). If you relocated caches to an
+external drive, run `macstorage --unlink` **first** to move them back.
+
 ---
 
 ## Usage
@@ -180,6 +194,9 @@ regenerates it. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Anything that deletes user data will be rejected. See [docs/SAFETY.md](docs/SAFETY.md)
 for the rules a new manifest entry has to satisfy.
+
+Found a path that destroys data? That's the highest-priority issue in this
+project — see [SECURITY.md](SECURITY.md).
 
 ## License
 
