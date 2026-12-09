@@ -6,40 +6,50 @@ on:
   pull_request:
 
 jobs:
-  shellcheck:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - name: Lint
-        run: shellcheck --severity=warning macstorage install.sh tests/test.sh
-
-  syntax:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash -n macstorage && bash -n install.sh && bash -n tests/test.sh
+      - name: Lint the built file, scripts and tests
+        run: make lint
 
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash tests/test.sh
+      - name: Test the sources
+        run: make test
+      - name: Test the built single file
+        run: make test-dist
 
   bash32:
     name: bash 3.2 compatibility
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm stock bash is 3.2 and script parses
+      - name: Build, and confirm stock bash is 3.2 and parses the result
         run: |
           /bin/bash --version | head -1
-          /bin/bash -n macstorage
+          /bin/bash scripts/build.sh
+          /bin/bash -n dist/macstorage
+      - name: Run the suite under stock bash
+        run: MACSTORAGE_BIN=dist/macstorage /bin/bash tests/run.sh
       - name: Dry run must change nothing
         run: |
           before=$(df -k / | awk 'NR==2{print $3}')
-          /bin/bash ./macstorage --no-report > /dev/null
+          /bin/bash dist/macstorage --no-report > /dev/null
           after=$(df -k / | awk 'NR==2{print $3}')
           echo "used before=$before after=$after"
-      - run: /bin/bash ./macstorage --version
+      - run: /bin/bash dist/macstorage --version
+
+  app:
+    name: Mac app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: make test-app
+      - name: Build the app bundle
+        run: make app
