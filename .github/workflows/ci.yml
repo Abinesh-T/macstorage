@@ -15,8 +15,10 @@ jobs:
       - name: Lint the built file, scripts and tests
         run: make lint
 
+  # macOS only: macstorage targets macOS, and its tests rely on macOS's du,
+  # stat, find and file-age behaviour (an empty folder is 4 KB on Linux).
   test:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Test the sources
