@@ -68,6 +68,48 @@ final class EngineServiceTests: XCTestCase {
         }
     }
 
+    func testTheEngineSeesNoneOfTheAppsEnvironmentButNameAndLanguage() {
+        let inherited = [
+            "BASH_ENV": "/tmp/evil.sh",
+            "MACSTORAGE_TMP_DIRS": "/Users/me/Documents",
+            "MACSTORAGE_BIN": "/tmp/other-engine",
+            "PATH": "/tmp/evil-bin:/usr/bin",
+            "HOME": "/tmp/fake-home",
+            "USER": "me",
+            "LANG": "en_GB.UTF-8",
+        ]
+        let environment = EngineService.engineEnvironment(
+            home: "/Users/me", temporaryDirectory: "/var/folders/x/T/", inherited: inherited)
+        XCTAssertEqual(environment, [
+            "HOME": "/Users/me",
+            "PATH": EngineService.enginePath,
+            "TMPDIR": "/var/folders/x/T/",
+            "MACSTORAGE_CALLER": "app",
+            "USER": "me",
+            "LANG": "en_GB.UTF-8",
+        ])
+    }
+
+    func testTheEngineRunsWithTheBuiltEnvironmentInTheHomeFolder() async throws {
+        setenv("MACSTORAGE_TMP_DIRS", "/should-not-reach-the-engine", 1)
+        defer { unsetenv("MACSTORAGE_TMP_DIRS") }
+        let url = try script("printf '%s\\n' \"$PWD\" \"${MACSTORAGE_TMP_DIRS-unset}\" \"$MACSTORAGE_CALLER\"\n")
+        let output = try await EngineService(script: url).delete(paths: ["/x"])
+        let lines = output.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines, [EngineService.accountHome(), "unset", "app"])
+    }
+
+    func testAReleaseBuildIgnoresAnotherEngineInTheEnvironment() throws {
+        let other = try script("exit 0\n")
+        XCTAssertThrowsError(try EngineService.bundled(
+            bundle: Bundle(for: Self.self),
+            environment: ["MACSTORAGE_BIN": other.path],
+            honourOverride: false
+        )) { error in
+            XCTAssertEqual(error as? EngineError, .engineNotFound)
+        }
+    }
+
     func testBundledEngineIsMissingOutsideAnAppBundle() {
         XCTAssertThrowsError(try EngineService.bundled(bundle: Bundle(for: Self.self), environment: [:])) { error in
             XCTAssertEqual(error as? EngineError, .engineNotFound)

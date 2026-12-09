@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Entitlements for a Developer ID build (hardened runtime). The only one the
+  Entitlements for every build (all use the hardened runtime). The only one the
   app needs: asking Finder to move an administrator's app to the Trash.
   Not sandboxed: the app runs the bundled macstorage script on the home folder.
 -->

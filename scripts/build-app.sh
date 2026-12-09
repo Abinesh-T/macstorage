@@ -93,8 +93,13 @@ if [ -n "$IDENTITY" ]; then
   codesign --verify --strict --deep "$APP" || die "the signature does not verify"
   signed_as="$IDENTITY"
 else
-  codesign --force --sign - "$APP" >/dev/null 2>&1 || die "ad-hoc code signing failed"
-  signed_as="ad-hoc (runs on this Mac; others must allow it in Privacy & Security)"
+  # The hardened runtime needs no certificate. Without it, anything running as
+  # the user could start the app with an injected library (DYLD_INSERT_LIBRARIES)
+  # and use the folder access the user granted it.
+  sign=(codesign --force --options runtime --sign -)
+  "${sign[@]}" "$APP/Contents/Resources/macstorage" >/dev/null 2>&1 || die "ad-hoc code signing failed"
+  "${sign[@]}" --entitlements "$ROOT/app/MacStorage.entitlements" "$APP" >/dev/null 2>&1 || die "ad-hoc code signing failed"
+  signed_as="ad-hoc, hardened runtime (runs on this Mac; others must allow it in Privacy & Security)"
 fi
 
 printf 'built %s\n  version  %s\n  arch     %s\n  signed   %s\n' \

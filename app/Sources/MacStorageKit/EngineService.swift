@@ -65,12 +65,23 @@ public struct EngineService: Engine {
         self.script = script
     }
 
+    /// Whether `MACSTORAGE_BIN` may replace the bundled engine: in debug builds
+    /// only. The app's environment comes from launchd, which any program
+    /// running as this user can change, and the engine is what deletes files.
+    #if DEBUG
+    public static let honoursEngineOverride = true
+    #else
+    public static let honoursEngineOverride = false
+    #endif
+
     /// The engine bundled inside the app, or `MACSTORAGE_BIN` when developing.
     public static func bundled(
         bundle: Bundle = .main,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        honourOverride: Bool = honoursEngineOverride
     ) throws -> EngineService {
-        if let override = environment["MACSTORAGE_BIN"], FileManager.default.isReadableFile(atPath: override) {
+        if honourOverride, let override = environment["MACSTORAGE_BIN"],
+           FileManager.default.isReadableFile(atPath: override) {
             return EngineService(script: URL(fileURLWithPath: override))
         }
         guard let url = bundle.url(forResource: "macstorage", withExtension: nil) else {
@@ -167,6 +178,49 @@ public struct EngineService: Engine {
         return try await run(["--apply"] + paths.flatMap { ["--only", $0] })
     }
 
+    /// The search path the engine runs with: the system's, plus Homebrew's two
+    /// prefixes, where the tools it looks for (uv, brew, node) usually live.
+    static let enginePath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+    /// The engine's whole environment, built rather than inherited. The app's
+    /// own comes from launchd, which any program running as this user can change
+    /// (`launchctl setenv`): `BASH_ENV` would run a file before every engine run,
+    /// and the engine's test settings (`MACSTORAGE_TMP_DIRS` and the like) would
+    /// point its deletes at other folders. Nothing from it is passed on except
+    /// the user's name and language.
+    static func engineEnvironment(
+        home: String,
+        temporaryDirectory: String?,
+        inherited: [String: String]
+    ) -> [String: String] {
+        var environment = [
+            "HOME": home,
+            "PATH": enginePath,
+            // Marks the engine's log entries as coming from the app, not the terminal.
+            "MACSTORAGE_CALLER": "app",
+        ]
+        if let temporaryDirectory { environment["TMPDIR"] = temporaryDirectory }
+        for key in ["USER", "LOGNAME", "LANG"] {
+            if let value = inherited[key] { environment[key] = value }
+        }
+        return environment
+    }
+
+    /// The account's home folder from the user database, not from `HOME`.
+    static func accountHome() -> String {
+        if let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir {
+            return String(cString: directory)
+        }
+        return NSHomeDirectory()
+    }
+
+    /// This account's private temporary folder, as macOS assigns it.
+    static func accountTemporaryDirectory() -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
     private func run(_ arguments: [String]) async throws -> String {
         let script = script
         return try await Task.detached(priority: .userInitiated) {
@@ -174,10 +228,15 @@ public struct EngineService: Engine {
             // The stock bash, as the engine is written for it.
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = [script.path] + arguments
-            // Marks the engine's log entries as coming from the app, not the terminal.
-            var environment = ProcessInfo.processInfo.environment
-            environment["MACSTORAGE_CALLER"] = "app"
-            process.environment = environment
+            let home = Self.accountHome()
+            process.environment = Self.engineEnvironment(
+                home: home,
+                temporaryDirectory: Self.accountTemporaryDirectory(),
+                inherited: ProcessInfo.processInfo.environment
+            )
+            // A fixed working folder: launchd starts the app in "/", and any
+            // relative path reaching the engine would be read from there.
+            process.currentDirectoryURL = URL(fileURLWithPath: home, isDirectory: true)
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
