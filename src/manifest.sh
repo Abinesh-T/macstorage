@@ -11,7 +11,9 @@ PURGEABLE=(
 "1|junk|$H/erl_crash.dump|erlang crash dump"
 "1|junk|$H/Library/Application Support/com.docker.install/in_progress|abandoned Docker installer"
 "1|junk|$H/Library/Application Support/GoogleUpdater/crx_cache|dead updater cache"
-"1|junk|$H/Library/Logs|app logs"
+# Entry by entry (age 0: any age) rather than the whole folder, so that
+# macstorage's own log of what it changed (log.sh) survives the cleanup.
+"1|junk|$H/Library/Logs|app logs|0"
 # --- chat / meeting apps (general users) ----------------------------------
 "2|apps|$H/Library/Application Support/Slack/Cache|"
 "2|apps|$H/Library/Application Support/Slack/Code Cache|"

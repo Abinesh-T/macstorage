@@ -38,6 +38,25 @@ public final class LinkModel {
 
     public var folders: [LinkFolder] { report.items }
 
+    /// An external drive is plugged in. Without one nothing on this screen can
+    /// be done — moving, moving back and relinking all need the drive — so the
+    /// app hides the screen.
+    public var hasDrive: Bool { !plugged.isEmpty }
+
+    /// Drives plugged in, from the quick `--drives` check or the last full load.
+    public private(set) var plugged: [ScanReport.Volume] = []
+
+    /// Looks for drives without sizing any folder, so the app can show or
+    /// hide this screen at launch and on every mount or eject.
+    public func refreshDrives() async {
+        guard let engine else { return }
+        do {
+            plugged = try await engine.drives()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     /// The drive can only be changed while nothing lives on the current one.
     public var canChooseDrive: Bool {
         !folders.contains { [.linked, .broken, .offline].contains($0.state) }
@@ -79,6 +98,7 @@ public final class LinkModel {
         defer { phase = .ready }
         do {
             report = try await engine.links()
+            plugged = report.drives
             chooseDefaultDrive()
         } catch {
             errorMessage = error.localizedDescription

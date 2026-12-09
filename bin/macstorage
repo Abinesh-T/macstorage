@@ -36,6 +36,7 @@ SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 SRC="$(dirname "$SELF")/../src"  # build:strip
 [ -f "$SRC/core.sh" ] || { echo "macstorage: src/ not found next to bin/ — run it from a checkout, or build with scripts/build.sh" >&2; exit 1; }  # build:strip
 . "$SRC/core.sh"
+. "$SRC/log.sh"
 . "$SRC/manifest.sh"
 . "$SRC/fs.sh"
 . "$SRC/volumes.sh"
@@ -52,6 +53,7 @@ SRC="$(dirname "$SELF")/../src"  # build:strip
 . "$SRC/commands/admin.sh"
 . "$SRC/commands/link.sh"
 . "$SRC/commands/python.sh"
+. "$SRC/commands/dev.sh"
 . "$SRC/commands/status.sh"
 . "$SRC/commands/selfinstall.sh"
 . "$SRC/main.sh"

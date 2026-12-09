@@ -45,6 +45,7 @@ committed.
 | A new module | add the file, then one line in `bin/macstorage` |
 | A test | `tests/cases/` — files run in name order |
 | The Mac app | `app/` — `make app` to build, `make test-app` to test |
+| The Homebrew formula or cask | `Formula/`, `Casks/` — copied into the tap on release |
 
 ### House rules
 
@@ -89,9 +90,6 @@ Plain and specific. `add Spotify PersistentCache to L2` beats `update`.
 
 ## Releasing
 
-Maintainer only:
-
-1. Bump `VERSION` in `src/core.sh`
-2. Update `CHANGELOG.md`
-3. Tag: `git tag -a v1.2.3 -m "v1.2.3" && git push --tags`
-4. Update the Homebrew formula's `url` and `sha256`
+Maintainer only: bump `VERSION` in `src/core.sh`, date the changelog, and push
+a `vX.Y.Z` tag. CI publishes the release, the app and the Homebrew tap. The
+details, and the secrets it needs, are in [docs/RELEASING.md](docs/RELEASING.md).

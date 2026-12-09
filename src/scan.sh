@@ -28,7 +28,7 @@ scan_manifest(){
         E_WHY="$links $E_WHY"
       fi
       if [ "$first" = 1 ]; then
-        K[n]=head; CG[n]="$c"; P[n]=""; S[n]=0; W[n]=""; L[n]=0; X[n]=0; AGE[n]=""; n=$((n+1)); first=0
+        K[n]="head"; CG[n]="$c"; P[n]=""; S[n]=0; W[n]=""; L[n]=0; X[n]=0; AGE[n]=""; n=$((n+1)); first=0
       fi
       K[n]=item; CG[n]="$c"; P[n]="$E_PATH"; S[n]="$sz"; W[n]="$E_WHY"; L[n]="$E_LEVEL"; AGE[n]="$E_DAYS"
       # preselect the safe tiers; level 3 is opt-in
@@ -59,6 +59,23 @@ $(disk_stats "${EXT_VOLUMES[i]}")
 EOF
     printf '%s{"name":%s,"path":%s,"total":%s,"free":%s}' "$sep" "$(json_str "$(basename "${EXT_VOLUMES[i]}")")" \
            "$(json_str "${EXT_VOLUMES[i]}")" "${total:-0}" "${free:-0}"; sep=","
+  done
+}
+
+# --drives: the external drives plugged in. The app reads --drives --json to
+# decide whether to show its External Drive screen, without waiting for
+# --links to size every folder.
+drives_json(){ printf '{"drives":['; volumes_json; printf ']}\n'; }
+
+drives_list(){
+  local i total used free
+  hdr "EXTERNAL DRIVES"
+  [ "$EXT_COUNT" -gt 0 ] || { echo "  none plugged in"; return 0; }
+  for ((i=0;i<EXT_COUNT;i++)); do
+    read -r total used free <<STATS
+$(disk_stats "${EXT_VOLUMES[i]}")
+STATS
+    printf '  %-24s %s free of %s\n' "${EXT_VOLUMES[i]}" "$(human "${free:-0}")" "$(human "${total:-0}")"
   done
 }
 

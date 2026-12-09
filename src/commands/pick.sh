@@ -39,7 +39,7 @@ read_key(){
 }
 
 pick_render(){
-  local i line rows top vis marker box lbl st
+  local i line rows top marker box lbl st
   rows=$(( $(tput lines 2>/dev/null || echo 30) - 9 ))
   [ "$rows" -lt 6 ] && rows=6
   top=$CUR; [ $((CUR - rows + 3)) -gt 0 ] && top=$((CUR - rows + 3)) || top=0
@@ -120,11 +120,20 @@ pick_ui(){
   if [ "$ans" != "yes" ]; then echo "  cancelled — nothing deleted"; return 0; fi
 
   echo
+  # Only now does --pick change anything, so only this part is logged.
+  run_logged pick_delete
+  rm -f "$LOGGED_OUTPUT"
+  df -h /System/Volumes/Data 2>/dev/null | awk 'NR==2{printf "  now: %s used, %s free (%s full)\n",$3,$4,$5}'
+}
+
+# The ticked items, deleted. Runs in a pipeline (run_logged), so the total is
+# printed here rather than read by the caller.
+pick_delete(){
+  local i
   for ((i=0;i<COUNT;i++)); do
     if [ "${K[i]}" = item ] && [ "${X[i]}" = 1 ]; then
       APPLY=1; purge "${P[i]}" "${W[i]}" "${AGE[i]}"
     fi
   done
   printf '\n  %sfreed: %s%s\n' "$B$G" "$(human "$RECLAIMED")" "$N"
-  df -h /System/Volumes/Data 2>/dev/null | awk 'NR==2{printf "  now: %s used, %s free (%s full)\n",$3,$4,$5}'
 }

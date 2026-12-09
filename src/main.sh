@@ -31,7 +31,10 @@ link_mode(){
 main(){
   # --json output must be the document alone, so these run before the banner.
   if [ "$JSON" = 1 ]; then
-    if   [ "$VENVS" = 1 ];     then do_venvs
+    if   [ "$SHOW_LOG" = 1 ];  then log_json
+    elif [ "$DEV" = 1 ];       then do_dev
+    elif [ "$DRIVES" = 1 ];    then drives_json
+    elif [ "$VENVS" = 1 ];     then do_venvs
     elif [ "$LINKS" = 1 ];     then links_json
     elif [ "$APPS" = 1 ];      then apps_list
     elif [ "$SYSTEM" = 1 ];    then system_clean
@@ -40,9 +43,12 @@ main(){
     return
   fi
   printf '%smacstorage %s%s  %s\n' "$B" "$VERSION" "$N" "$(date '+%Y-%m-%d %H:%M')"
+  if [ "$SHOW_LOG" = 1 ]; then show_log; return; fi
   if [ "$INSTALL" = 1 ]; then do_install; return; fi
   if [ "$STATUS"  = 1 ]; then do_status;  return; fi
   if [ "$PICK"    = 1 ]; then pick_ui;      cheatsheet; return; fi
+  if [ "$DEV" = 1 ];          then do_dev; return; fi
+  if [ "$DRIVES" = 1 ];       then drives_list; return; fi
   if [ "$VENVS" = 1 ];        then do_venvs; return; fi
   if [ "$LINKS" = 1 ];        then links_list; return; fi
   if [ "$APPS" = 1 ];         then apps_list; return; fi
@@ -67,18 +73,20 @@ main(){
   cheatsheet
 }
 
-# Entry point: flags, saved config, then the run — captured to a report file
-# unless the command is interactive or read-only.
+# Entry point: flags, saved config, then the run. A run that changes something
+# is logged (log.sh); a dry run of the cleanup is saved as a report file.
 macstorage(){
-  local report
+  local report="" status
+  RUN_CMD="macstorage$(printf ' %q' "$@")"
   parse_args "$@"
   load_config
   add_volumes                          # before add_leftovers: it widens APP_DIRS
   add_python                           # conda rows, and folders --link may move
   # The searches below are only for the cleanup commands; the app list, an
-  # uninstall, the system tasks, --status, Python environments and moving
-  # folders do not use the manifest.
-  if [ "$APPS" = 0 ] && [ -z "$UNINSTALL" ] && [ "$SYSTEM" = 0 ] && [ "$STATUS" = 0 ] && [ "$VENVS" = 0 ] && ! link_mode; then
+  # uninstall, the system tasks, --status, --log, --dev, Python environments and
+  # moving folders do not use the manifest.
+  if [ "$APPS" = 0 ] && [ -z "$UNINSTALL" ] && [ "$SYSTEM" = 0 ] && [ "$STATUS" = 0 ] && [ "$VENVS" = 0 ] &&
+     [ "$DEV" = 0 ] && [ "$DRIVES" = 0 ] && [ "$SHOW_LOG" = 0 ] && ! link_mode; then
     add_leftovers
     add_orphans
     add_system
@@ -87,12 +95,24 @@ macstorage(){
     if [ "$PICK" = 1 ] || [ "$JSON" = 1 ] || [ "$ONLY_COUNT" -gt 0 ]; then add_wide_backups; fi
     index_manifest                     # last: age rules skip what other rows own
   fi
-  if [ "$WRITE_REPORT" != 1 ]; then main; return; fi
-  report="$CFG_DIR/report-$(date +%Y%m%d-%H%M%S).txt"
-  local status
-  main 2>&1 | tee "$report"
-  status=${PIPESTATUS[0]}              # main's own status, not tee's
-  printf '\nreport saved: %s\n' "$report"
-  ls -1t "$CFG_DIR"/report-*.txt 2>/dev/null | tail -n +11 | xargs rm -f 2>/dev/null
+  if ! changes_something; then
+    if [ "$WRITE_REPORT" != 1 ]; then main; return; fi
+    report="$CFG_DIR/report-$(date +%Y%m%d-%H%M%S).txt"
+    main 2>&1 | tee "$report"
+    status=${PIPESTATUS[0]}            # main's own status, not tee's
+  else
+    run_logged main
+    status=$?
+    if [ "$WRITE_REPORT" = 1 ]; then
+      report="$CFG_DIR/report-$(date +%Y%m%d-%H%M%S).txt"
+      cp "$LOGGED_OUTPUT" "$report"
+    fi
+    rm -f "$LOGGED_OUTPUT"
+    printf '\nlogged: %s\n' "$(tilde "$LOG_FILE")"
+  fi
+  if [ -n "$report" ]; then
+    printf '\nreport saved: %s\n' "$report"
+    ls -1t "$CFG_DIR"/report-*.txt 2>/dev/null | tail -n +11 | xargs rm -f 2>/dev/null
+  fi
   return "$status"
 }

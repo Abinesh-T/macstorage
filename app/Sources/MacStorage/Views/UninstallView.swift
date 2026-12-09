@@ -5,6 +5,7 @@ import SwiftUI
 /// Pick an app; review what would go to the Trash; confirm.
 struct UninstallView: View {
     @Bindable var model: UninstallModel
+    @Environment(\.showLog) private var showLog
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,6 +21,7 @@ struct UninstallView: View {
         }
         .alert("Something went wrong", isPresented: errorIsPresented) {
             Button("OK") { model.errorMessage = nil }
+            Button("Show Log") { model.errorMessage = nil; showLog() }
         } message: {
             Text(model.errorMessage ?? "")
         }

@@ -85,3 +85,12 @@ total=${out##*\"total\":}; total=${total%%,*}
 run_vol --uninstall "$VOL/Applications/Bar.app" --apply --no-report > /dev/null
 [ ! -e "$VOL/Applications/Bar.app" ] && [ -d "$SANDBOX/Applications/Bar.app" ]; check "only the chosen copy is removed" $?
 [ -f "$SANDBOX/Library/Caches/com.example.bar/blob" ];    check "the data the other copy uses survives" $?
+
+section "--drives"
+out=$(run --drives --json)
+[ "$out" = '{"drives":[]}' ];             check "--drives --json lists no drive when none is plugged in" $? "$out"
+mkdir -p "$SANDBOX/Vol/Work"
+out=$(VOLUMES="$SANDBOX/Vol/Work" run --drives --json)
+has "$out" '"name":"Work"';           check "and lists one that is" $? "$out"
+out=$(run --drives)
+has "$out" "none plugged in";             check "--drives says when there is none" $? "$out"

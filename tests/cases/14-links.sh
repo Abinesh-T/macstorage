@@ -50,7 +50,7 @@ run --link "$EXT" --only "$SANDBOX/.m2" --apply > /dev/null
 
 section "a folder in use"
 # exec -a gives the stand-in process the command line the busy check looks for.
-( exec -a GradleDaemon sleep 30 ) & daemon=$!
+( exec -a "GradleDaemon $PROC_TAG" sleep 30 ) & daemon=$!
 sleep 0.3
 out=$(run --links --json)
 row=${out#*\"p\":\"$SANDBOX/.gradle\"}; row=${row%%\}*}
@@ -65,7 +65,7 @@ kill "$daemon" 2>/dev/null; wait "$daemon" 2>/dev/null
 # a folder matched its busy pattern and hid the Move button. A copy of sleep
 # named du stands in for that du, carrying the pattern on its command line.
 mkdir -p "$SANDBOX/readers"; cp /bin/sleep "$SANDBOX/readers/du"
-( exec -a "du -sk GradleDaemon" "$SANDBOX/readers/du" 30 ) & reader=$!
+( exec -a "du -sk GradleDaemon $PROC_TAG" "$SANDBOX/readers/du" 30 ) & reader=$!
 sleep 0.3
 out=$(run --links --json)
 row=${out#*\"p\":\"$SANDBOX/.gradle\"}; row=${row%%\}*}

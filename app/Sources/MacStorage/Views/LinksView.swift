@@ -5,6 +5,7 @@ import SwiftUI
 /// own; the tool keeps finding it through a link left in its place.
 struct LinksView: View {
     @Bindable var model: LinkModel
+    @Environment(\.showLog) private var showLog
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +19,7 @@ struct LinksView: View {
         .task { if model.folders.isEmpty { await model.load() } }
         .alert("Something went wrong", isPresented: errorIsPresented) {
             Button("OK") { model.errorMessage = nil }
+            Button("Show Log") { model.errorMessage = nil; showLog() }
         } message: {
             Text(model.errorMessage ?? "")
         }

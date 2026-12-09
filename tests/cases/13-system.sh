@@ -120,7 +120,7 @@ row=${out#*\"a\":\"$BIN\"}; row=${row%%\}*}
 has "$row" '"l":1';                    check "a folder with a dead command is offered at the junk level" $? "$row"
 has "$row" "1 commands that point";    check "the row says how many links it found" $? "$row"
 out=$(run_links --find --no-report)
-has "$out" "$BIN/dead" || has "$out" "~/bin/dead"; check "--find lists the dead command" $? "$out"
+has "$out" "$BIN/dead" || has "$out" "$TILDE/bin/dead"; check "--find lists the dead command" $? "$out"
 hasnt "$out" "bin/good";               check "--find does not list a working command" $?
 hasnt "$out" "bin/unplugged";          check "a link to a disk that is not plugged in is not called dead" $?
 

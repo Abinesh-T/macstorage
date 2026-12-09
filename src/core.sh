@@ -3,7 +3,7 @@
 # core — version, run state, terminal output helpers
 #===============================================================================
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 CFG_DIR="$HOME/.config/macstorage"
 CFG_FILE="$CFG_DIR/config"
 H="$HOME"
@@ -15,8 +15,9 @@ PICK=0; FIND=0; DOCKER_INFO=0; JSON=0; STATUS=0; INSTALL=0
 # array as unset under `set -u`.
 ONLY=(); ONLY_COUNT=0
 APPS=0; UNINSTALL=""; SYSTEM=0
+DEV=0; DRIVES=0; SHOW_LOG=0; LOG_ALL=0; RUN_CMD=""; LOGGED_OUTPUT=""
 DOCTOR=0; UNLINK=0; DO_LINK=0; LINKS=0; VENVS=0; VENV_ACTION=""; LINK_ROOT=""; DEVCACHE=""
-LEVEL=2; LEVEL_SET=0; ERASE_SIMS=0; DOCKER_PRUNE=0
+LEVEL=2; LEVEL_SET=0; ERASE_SIMS=0
 RECLAIMED=0
 
 #--- colour --------------------------------------------------------------------
@@ -36,12 +37,17 @@ tilde(){ case "$1" in "$H"/*) printf '~%s' "${1#$H}" ;; *) printf '%s' "$1" ;; e
 # <pgrep -f pattern> -> success when a program whose command line matches is
 # running. File tools that only read the folder are not "using" it: another
 # macstorage scan measuring the same path with du/find/stat must not block a move.
+# MACSTORAGE_PROC_TAG is the test seam: when set, only processes carrying it
+# count, so a real Gradle daemon on the test machine cannot change a result.
 in_use(){
   local pid
   for pid in $(pgrep -f "$1" 2>/dev/null); do
     case "$(ps -o comm= -p "$pid" 2>/dev/null)" in
       ''|*/du|du|*/find|find|*/stat|stat|*/rsync|rsync|*/ls|ls) continue ;;
     esac
+    if [ -n "${MACSTORAGE_PROC_TAG:-}" ]; then
+      case "$(ps -o args= -p "$pid" 2>/dev/null)" in *"$MACSTORAGE_PROC_TAG"*) ;; *) continue ;; esac
+    fi
     return 0
   done
   return 1

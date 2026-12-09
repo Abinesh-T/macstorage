@@ -1,6 +1,11 @@
 import Foundation
 
 /// Folders that can live on an external drive, as printed by `macstorage --links --json`.
+/// What `macstorage --drives --json` prints.
+struct DriveList: Decodable {
+    let drives: [ScanReport.Volume]
+}
+
 public struct LinkReport: Decodable, Sendable, Equatable {
     /// Mount point of the chosen drive; empty when none has been chosen yet.
     public let target: String

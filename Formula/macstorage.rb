@@ -1,19 +1,16 @@
-# Homebrew formula for macstorage.
+# Homebrew formula for the macstorage command line.
 #
-# This file belongs in a tap repository named `homebrew-tap`:
+# The tap (github.com/abinesh-t/homebrew-tap) serves this file from Formula/.
+# This copy is the source: on each release, scripts/update-tap.sh writes it
+# into the tap with `url` and `sha256` filled in. Edit it here, not there.
 #
-#   github.com/abinesh-t/homebrew-tap/Formula/macstorage.rb
-#
-# It is kept here so the formula is versioned alongside the script.
-# On each release, update `url` and `sha256`:
-#
-#   shasum -a 256 <(curl -fsSL https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.gz)
+# The app is the cask `macstorage-app`, in Casks/.
 #
 class Macstorage < Formula
-  desc "Reclaim disk space on macOS - one auditable script, dry run by default"
+  desc "Reclaim disk space on macOS with a dry run by default"
   homepage "https://github.com/abinesh-t/macstorage"
-  url "https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.gz"
-  sha256 "REPLACE_WITH_RELEASE_TARBALL_SHA256"
+  url "https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "GPL-3.0-or-later"
   head "https://github.com/abinesh-t/macstorage.git", branch: "main"
 
@@ -36,6 +33,9 @@ class Macstorage < Formula
 
       Read the safety model first:
         #{doc}/SAFETY.md
+
+      Prefer a window? The Mac app is a cask:
+        brew install --cask abinesh-t/tap/macstorage-app
     EOS
   end
 
@@ -52,6 +52,6 @@ class Macstorage < Formula
     out = shell_output("#{bin}/macstorage --no-report")
     assert_match "dry run", out
     # the defining guarantee: a bare run must not delete anything
-    assert_predicate testpath/".Trash/junk", :exist?
+    assert_path_exists testpath/".Trash/junk"
   end
 end

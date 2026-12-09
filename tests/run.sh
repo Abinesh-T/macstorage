@@ -20,13 +20,16 @@ case "$SCRIPT" in /*) ;; *) SCRIPT="$PWD/$SCRIPT" ;; esac
 [ -f "$SCRIPT" ] || { echo "not found: $SCRIPT  (for dist/macstorage, run: make build)" >&2; exit 2; }
 
 # Everything that ends up in the released file, for the static checks.
+# shellcheck disable=SC2034  # read by tests/cases/01-static.sh
 CODE=("$SCRIPT" "$ROOT"/src/*.sh "$ROOT"/src/commands/*.sh)
 
+# shellcheck source=tests/lib/harness.sh
 . "$ROOT/tests/lib/harness.sh"
 
 printf '%smacstorage test suite%s  %s\n' "$B" "$N" "${SCRIPT#"$ROOT"/}"
 
 for case_file in "$ROOT"/tests/cases/*.sh; do
+  # shellcheck source=/dev/null  # each case file is linted on its own
   . "$case_file"
 done
 

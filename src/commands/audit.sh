@@ -8,14 +8,21 @@ hdr "VOLUMES"
 df -h /System/Volumes/Data /Volumes/* 2>/dev/null | awk 'NR==1||!seen[$1]++'
 
 hdr "APFS SNAPSHOTS  ${D}(the 'purgeable' number in Disk Utility)${N}"
-if tmutil listlocalsnapshots / 2>/dev/null | grep -q com.apple; then
-  tmutil listlocalsnapshots / 2>/dev/null | sed 's/^/  /'
-  echo "  ${D}remove: sudo tmutil deletelocalsnapshots <date>${N}"
-else echo "  none"; fi
+# Read once and match in the shell: `| grep -q` stops at the first match, and
+# under pipefail tmutil's SIGPIPE would then read as "no snapshots".
+local snapshots
+snapshots=$(tmutil listlocalsnapshots / 2>/dev/null || true)
+case "$snapshots" in
+  *com.apple*)
+    printf '%s\n' "$snapshots" | sed 's/^/  /'
+    echo "  ${D}remove: sudo tmutil deletelocalsnapshots <date>${N}" ;;
+  *) echo "  none" ;;
+esac
 
 hdr "HOME  ${D}(dotfiles included — these are what a plain 'du ~/*' misses)${N}"
 { du -sh "$H"/* "$H"/.[!.]* 2>/dev/null; } | sort -hr | head -20
 
+# shellcheck disable=SC2088  # a heading for people to read, not a path
 hdr "~/Library"
 du -sh "$H"/Library/* 2>/dev/null | sort -hr | head -12
 

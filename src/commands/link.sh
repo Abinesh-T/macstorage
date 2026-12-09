@@ -115,6 +115,7 @@ zshrc_block(){
     echo "  export YARN_CACHE_FOLDER=\"$DEVCACHE/yarn\""
     echo "  export PIP_CACHE_DIR=\"$DEVCACHE/pip\""
     echo "fi"; echo "$e"; } >> "$tmp"
+  # shellcheck disable=SC2088  # a message for people to read, not a path
   mv "$tmp" "$rc" && ok "~/.zshrc block written (replaced, never duplicated)"
 }
 

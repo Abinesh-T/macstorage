@@ -20,6 +20,7 @@ private actor FakePythonEngine: Engine {
     func systemTasks() async throws -> [SystemTask] { [] }
     func cleanSystem(taskIDs: [String]) async throws -> String { "" }
     func links() async throws -> LinkReport { .empty }
+    func drives() async throws -> [ScanReport.Volume] { [] }
     func moveToDrive(path: String, drive: String) async throws -> String { "" }
     func moveBack(path: String) async throws -> String { "" }
     func relink(path: String) async throws -> String { "" }
@@ -42,6 +43,9 @@ private actor FakePythonEngine: Engine {
         envs.removeAll { $0.path == path }
         return "ok"
     }
+
+    func activityLog() async throws -> ActivityLog { .empty }
+    func devTools() async throws -> DevReport { .empty }
 }
 
 private let envsJSON = """

@@ -5,6 +5,7 @@ import SwiftUI
 /// still runs. A broken venv can be rebuilt with the packages it had.
 struct PythonView: View {
     @Bindable var model: PythonModel
+    @Environment(\.showLog) private var showLog
     @State private var trashing: PythonEnv?
 
     var body: some View {
@@ -28,6 +29,7 @@ struct PythonView: View {
         }
         .alert("Something went wrong", isPresented: errorIsPresented) {
             Button("OK") { model.errorMessage = nil }
+            Button("Show Log") { model.errorMessage = nil; showLog() }
         } message: {
             Text(model.errorMessage ?? "")
         }

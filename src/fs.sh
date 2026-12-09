@@ -88,10 +88,11 @@ dangling_in(){ # <dir>
 # Sum of sizes given in 512-byte blocks, one per line, as bytes.
 blocks_to_bytes(){ awk '{n+=$1} END{printf "%.0f", n*512}'; }
 
-# What a rule row may take from <dir>. Four kinds of rule:
+# What a rule row may take from <dir>. Five kinds of rule:
 #   <days>       entries directly inside: the user's own, not a link, not
-#                Apple's, not covered by another manifest row, and with nothing
-#                inside written in the last <days> days
+#                Apple's, not covered by another manifest row, not macstorage's
+#                own log, and with nothing inside written in the last <days>
+#                days (0: any age)
 #   name:<file>  files with exactly that name, one folder down
 #   dangling     links whose target is gone (see dangling_in)
 #   bak:<days>   backup copies at any depth, untouched that long (see bak_files)
@@ -109,6 +110,7 @@ aged_entries(){ # <dir> <rule>
   find "$dir" -mindepth 1 -maxdepth 1 -user "$(id -u)" 2>/dev/null | while IFS= read -r e; do
     [ -L "$e" ] && continue
     case "$(basename "$e")" in com.apple.*) continue ;; esac
+    [ "$e" = "$LOG_DIR" ] && continue
     case "$MANIFEST_PATHS" in *$'\n'"$e"$'\n'*|*$'\n'"$e"/*) continue ;; esac
     [ -n "$(find "$e" -mtime -"$days" 2>/dev/null | head -1)" ] && continue
     printf '%s\n' "$e"

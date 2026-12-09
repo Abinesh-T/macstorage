@@ -53,3 +53,5 @@ jobs:
         run: make test-app
       - name: Build the app bundle
         run: make app
+      - name: Check the Homebrew formula and cask
+        run: brew style Formula/macstorage.rb Casks/macstorage-app.rb

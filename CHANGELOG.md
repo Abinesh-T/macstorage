@@ -6,19 +6,39 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-09
+
 ### Added
+- The Mac app is released: a universal (Apple silicon and Intel) build is
+  attached to each GitHub release and installs with
+  `brew install --cask abinesh-t/tap/macstorage-app`. It has an icon now
+- `--dev` lists the programming tools on the Mac by language — Python, Node.js,
+  Java & Kotlin, Android, Flutter & Dart, Xcode & iOS, Ruby, Go, Rust, PHP:
+  runtime versions from nvm, fnm, Volta, pyenv, uv, rbenv, rvm, jenv, SDKMAN,
+  rustup and Homebrew, SDKs, emulators and caches, with sizes. Languages with
+  nothing installed are left out. The Mac app's Python tab becomes a
+  Programming tab with a sidebar of these languages; caches in the manifest
+  can be deleted from it
+- An activity log: every run that deletes, moves, rebuilds or uninstalls
+  something is appended to `~/Library/Logs/macstorage/macstorage.log`, from
+  the terminal or the Mac app, with its command, result and output. Scans
+  and dry runs are not logged. `--log` prints the last entries, `--log --all`
+  all of them; the app has an Activity Log window (⌘L) and a Show Log button
+  on errors
 - `--venvs` lists virtual environments (home and external disks) and conda
   environments with size, Python version and idle days, and marks a venv
   broken when its Python is gone. `--rebuild` recreates one with the same
   Python version and packages; `--remove` moves one to the Trash. The Mac app
-  has a Python tab for it
+  shows them under Programming › Python
 - Conda's package downloads are cleaned at `--safe`, unused unpacked packages
   with `conda clean`, and the Poetry cache too. Conda, Poetry and Pipenv
   environments can be moved to an external drive
 - The Mac app has an External Drive tab: each developer folder that can live
   on an external drive, where it is now, and Move to Drive / Move Back /
-  Relink for one folder at a time. On the command line: `--links`, and
-  `--only <folder>` with `--link`, `--unlink` or `--doctor`
+  Relink for one folder at a time. The tab is shown only while an external
+  drive is plugged in, and appears or disappears as one is mounted or
+  ejected. On the command line: `--links`, `--drives`, and `--only <folder>`
+  with `--link`, `--unlink` or `--doctor`
 - Android emulators, the pnpm store, the uv cache, Rust crates and Go modules
   can now be moved to the drive. Nothing is moved while the program using it
   runs or when the drive lacks room
@@ -85,6 +105,11 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   been idle for 90 days; data of an installed tool is never deleted
 
 ### Changed
+- A release tag now builds, tests and publishes the engine and the app, and
+  updates the Homebrew formula and cask in the tap. The app is signed and
+  notarized when Developer ID secrets are configured
+- `~/Library/Logs` is cleared entry by entry instead of as a whole folder,
+  so macstorage's own log survives the cleanup
 - `--link` no longer points Homebrew's download cache at the drive: Homebrew
   installs run in a sandbox that cannot read external drives
 - The app list, uninstall plans, `--system` and `--status` no longer run the
@@ -99,6 +124,8 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   them against both the sources and the built file
 
 ### Fixed
+- The Mac app could hide Move to Drive on a folder marked "in use" when the
+  only process using it was another macstorage scan measuring its size
 - Uninstalling an app that belongs to an administrator (App Store and `.pkg`
   installs) failed. The move is now handed to Finder, which asks for the
   password

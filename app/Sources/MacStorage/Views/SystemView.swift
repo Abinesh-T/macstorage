@@ -5,6 +5,7 @@ import SwiftUI
 /// nothing is ticked by default, and macOS asks for the password itself.
 struct SystemView: View {
     @Bindable var model: SystemModel
+    @Environment(\.showLog) private var showLog
     @State private var confirming = false
 
     var body: some View {
@@ -26,6 +27,7 @@ struct SystemView: View {
         }
         .alert("Something went wrong", isPresented: errorIsPresented) {
             Button("OK") { model.errorMessage = nil }
+            Button("Show Log") { model.errorMessage = nil; showLog() }
         } message: {
             Text(model.errorMessage ?? "")
         }

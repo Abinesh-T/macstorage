@@ -34,12 +34,15 @@ private actor FakeEngine: Engine {
     func systemTasks() async throws -> [SystemTask] { [] }
     func cleanSystem(taskIDs: [String]) async throws -> String { "" }
     func links() async throws -> LinkReport { .empty }
+    func drives() async throws -> [ScanReport.Volume] { [] }
     func moveToDrive(path: String, drive: String) async throws -> String { "" }
     func moveBack(path: String) async throws -> String { "" }
     func relink(path: String) async throws -> String { "" }
     func pythonEnvs() async throws -> [PythonEnv] { [] }
     func rebuildEnv(path: String) async throws -> String { "" }
     func removeEnv(path: String) async throws -> String { "" }
+    func activityLog() async throws -> ActivityLog { .empty }
+    func devTools() async throws -> DevReport { .empty }
 }
 
 private extension ScanReport {

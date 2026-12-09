@@ -3,7 +3,7 @@
 SHELL := /bin/bash
 LINT_FILES = dist/macstorage install.sh scripts/*.sh tests/run.sh tests/lib/*.sh tests/cases/*.sh
 
-.PHONY: help build test test-dist lint check clean app test-app
+.PHONY: help build test test-dist lint check clean app app-release test-app
 
 help:
 	@echo "make build      assemble dist/macstorage, the single file that ships"
@@ -12,6 +12,7 @@ help:
 	@echo "make lint       shellcheck the built file, scripts and tests"
 	@echo "make check      lint + test + test-dist — what CI runs"
 	@echo "make app        build dist/MacStorage.app, the native Mac app (needs Xcode)"
+	@echo "make app-release  the universal app and its zip, as a release ships it"
 	@echo "make test-app   run the app's unit tests"
 	@echo "make clean      remove dist/ and the app's build directory"
 
@@ -33,6 +34,9 @@ check: lint test test-dist
 
 app:
 	bash scripts/build-app.sh
+
+app-release:
+	bash scripts/build-app.sh --universal --zip
 
 test-app:
 	swift test --package-path app

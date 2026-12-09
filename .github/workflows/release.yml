@@ -1,5 +1,12 @@
 name: Release
 
+# Pushing a tag vX.Y.Z publishes everything:
+#   build    tests, then the universal app (signed and notarized when the
+#            Developer ID secrets exist, ad-hoc signed when they don't)
+#   publish  the GitHub release: the engine, the app zip, SHA256SUMS
+#   tap      the formula and cask in abinesh-t/homebrew-tap (needs TAP_TOKEN)
+# docs/RELEASING.md lists the secrets and what each one unlocks.
+
 on:
   push:
     tags: ['v*']
@@ -8,12 +15,15 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Verify the tag matches VERSION in the script
+        id: version
         run: |
           tag="${GITHUB_REF_NAME#v}"
           ver=$(grep -m1 '^VERSION=' src/core.sh | cut -d'"' -f2)
@@ -22,29 +32,117 @@ jobs:
             echo "::error::tag $tag does not match VERSION=$ver in src/core.sh"
             exit 1
           }
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
 
-      - name: Build the single file and test it before releasing
-        run: make test test-dist
+      - name: Test the engine under the stock bash 3.2
+        run: |
+          /bin/bash scripts/build.sh
+          MACSTORAGE_BIN=dist/macstorage /bin/bash tests/run.sh
+
+      - name: Test the app
+        run: make test-app
+
+      # Secrets cannot be tested in an `if:`, so each optional step reads them
+      # through env and decides inside the script.
+      - name: Import the Developer ID certificate
+        id: cert
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          if [ -z "$CERT_P12" ] || [ -z "$IDENTITY" ]; then
+            echo "::warning::no Developer ID secrets: the app is ad-hoc signed and users must allow it in Privacy & Security"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass=$(uuidgen)
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kc_pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
+
+      - name: Build the universal app
+        env:
+          IDENTITY: ${{ steps.cert.outputs.identity }}
+        run: |
+          if [ -n "$IDENTITY" ]; then
+            scripts/build-app.sh --universal --sign "$IDENTITY" --zip
+          else
+            scripts/build-app.sh --universal --zip
+          fi
+
+      - name: Notarize the app
+        if: steps.cert.outputs.identity != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_TEAM_ID" ] || [ -z "$APPLE_APP_PASSWORD" ]; then
+            echo "::warning::signed but not notarized: APPLE_ID, APPLE_TEAM_ID or APPLE_APP_PASSWORD is missing"
+            exit 0
+          fi
+          zip="dist/MacStorage-$VERSION.zip"
+          xcrun notarytool submit "$zip" --wait \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          # Staple the ticket so the app opens offline, then zip it again:
+          # the zip that was notarized does not carry the ticket.
+          xcrun stapler staple dist/MacStorage.app
+          rm -f "$zip"
+          ditto -c -k --keepParent dist/MacStorage.app "$zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/macstorage
+            dist/MacStorage-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
 
       - name: Build checksums
         run: |
-          # Checksums are taken from inside dist/ so `shasum -c` finds the
-          # files by the names people download them under.
+          # Taken from inside dist/ so `shasum -c` finds each file by the name
+          # people download it under.
           cp install.sh dist/
-          (cd dist && shasum -a 256 macstorage install.sh) > SHA256SUMS
-          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz" -o src.tar.gz
-          echo "tarball sha256 (for the Homebrew formula):"
-          shasum -a 256 src.tar.gz | tee -a SHA256SUMS
+          (cd dist && shasum -a 256 macstorage install.sh MacStorage-*.zip) > SHA256SUMS
+          cat SHA256SUMS
 
-      - name: Create release
+      - name: Create the release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/macstorage
+            dist/MacStorage-*.zip
             SHA256SUMS
           generate_release_notes: true
           body: |
-            Install:
+            **Mac app**
+
+            ```bash
+            brew install --cask abinesh-t/tap/macstorage-app
+            ```
+
+            or download `MacStorage-${{ needs.build.outputs.version }}.zip` below, unzip it and move MacStorage to Applications.
+
+            **Command line**
 
             ```bash
             brew install abinesh-t/tap/macstorage
@@ -56,7 +154,55 @@ jobs:
             curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
             ```
 
-            `macstorage` below is the whole program in one file, built from `src/`.
+            Already installed with Homebrew? `brew update && brew upgrade` picks this up.
 
-            Verify what you downloaded with `shasum -a 256 -c SHA256SUMS`.
-            Nothing is deleted without `--apply`.
+            Verify a download with `shasum -a 256 -c SHA256SUMS`.
+            Nothing is deleted without `--apply`, and the app asks before it removes anything.
+
+  tap:
+    needs: [build, publish]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for the tap token
+        id: token
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::TAP_TOKEN is not set: update the tap by hand with scripts/update-tap.sh"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+        with:
+          repository: abinesh-t/homebrew-tap
+          token: ${{ secrets.TAP_TOKEN }}
+          path: homebrew-tap
+
+      - uses: actions/download-artifact@v4
+        if: steps.token.outputs.present == 'true'
+        with:
+          name: release
+          path: dist
+
+      - name: Write the formula and cask, then push
+        if: steps.token.outputs.present == 'true'
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          scripts/update-tap.sh "$VERSION" homebrew-tap --app-zip "dist/MacStorage-$VERSION.zip"
+          brew style homebrew-tap/Formula/macstorage.rb homebrew-tap/Casks/macstorage-app.rb
+          cd homebrew-tap
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "tap already up to date"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula Casks
+          git commit -m "macstorage $VERSION"
+          git push

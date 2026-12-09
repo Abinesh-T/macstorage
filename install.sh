@@ -42,8 +42,10 @@ curl -fsSL "$URL" -o "$tmp" \
   || { echo "  download failed — is there a published release${WANTED:+ named v${WANTED#v}}?"; exit 1; }
 
 # sanity-check what we downloaded before making it executable
-head -1 "$tmp" | grep -q '^#!/usr/bin/env bash' \
-  || { echo "  downloaded file is not the expected script — aborting"; exit 1; }
+case "$(head -1 "$tmp")" in
+  '#!/usr/bin/env bash') ;;
+  *) echo "  downloaded file is not the expected script — aborting"; exit 1 ;;
+esac
 bash -n "$tmp" || { echo "  downloaded script failed syntax check — aborting"; exit 1; }
 
 install -m 0755 "$tmp" "$BIN/macstorage"

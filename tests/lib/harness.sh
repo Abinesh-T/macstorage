@@ -19,13 +19,21 @@ bad(){ FAIL=$((FAIL+1)); printf '  %sFAIL%s %s\n' "$R" "$N" "$1"
 check(){ if [ "$2" = 0 ]; then ok "$1"; else bad "$1" "${3:-}"; fi; }
 
 SANDBOX=$(mktemp -d)
+PROC_TAG="macstorage-test-$$"
+# The script prints paths under the home folder with a literal "~"; spelled
+# through a variable so the checks don't read as an unexpanded tilde.
+# shellcheck disable=SC2034  # read by tests/cases
+TILDE='~'
 trap 'rm -rf "$SANDBOX"' EXIT
 
 # MACSTORAGE_VOLUMES is always set, empty by default, so a run never detects
 # (or touches) the external disks plugged into the machine running the suite.
 # MACSTORAGE_NO_FINDER keeps a failed move from reaching the real Finder.
-# MACSTORAGE_CONDA_BASE is always set too, so the real conda is never used.
-run(){ HOME="$SANDBOX" MACSTORAGE_VOLUMES="${VOLUMES:-}" MACSTORAGE_NO_FINDER=1 MACSTORAGE_NO_ADMIN=1 MACSTORAGE_BIN_DIRS="${BIN_DIRS:-}" MACSTORAGE_TMP_DIRS="${TMP_DIRS:-}" MACSTORAGE_BAK_ROOTS="${BAK_ROOTS:-}" MACSTORAGE_BAK_CACHE_MIN=0 MACSTORAGE_CONDA_BASE="${CONDA_BASE:-}" MACSTORAGE_APP_DIRS="${MACSTORAGE_APP_DIRS:-$SANDBOX/Applications}" bash "$SCRIPT" "$@" 2>&1; }
+# MACSTORAGE_CONDA_BASE is always set too, so the real conda is never used;
+# the BREW_PREFIXES and SYSTEM_JVMS seams keep --dev off the real runtimes.
+# PROC_TAG: only stand-in processes carrying it count as "in use", never the
+# machine's own (a Gradle daemon from Android Studio, say).
+run(){ HOME="$SANDBOX" MACSTORAGE_VOLUMES="${VOLUMES:-}" MACSTORAGE_NO_FINDER=1 MACSTORAGE_NO_ADMIN=1 MACSTORAGE_BIN_DIRS="${BIN_DIRS:-}" MACSTORAGE_TMP_DIRS="${TMP_DIRS:-}" MACSTORAGE_BAK_ROOTS="${BAK_ROOTS:-}" MACSTORAGE_BAK_CACHE_MIN=0 MACSTORAGE_CONDA_BASE="${CONDA_BASE:-}" MACSTORAGE_BREW_PREFIXES="${BREW_PREFIXES:-}" MACSTORAGE_SYSTEM_JVMS="${SYSTEM_JVMS:-$SANDBOX/no-jvms}" MACSTORAGE_PROC_TAG="$PROC_TAG" MACSTORAGE_APP_DIRS="${MACSTORAGE_APP_DIRS:-$SANDBOX/Applications}" bash "$SCRIPT" "$@" 2>&1; }
 has(){    case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 hasnt(){  case "$1" in *"$2"*) return 1 ;; *) return 0 ;; esac; }
 

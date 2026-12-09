@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DashboardView: View {
     @Bindable var model: DashboardModel
+    @Environment(\.showLog) private var showLog
     @State private var confirmingClean = false
 
     var body: some View {
@@ -23,6 +24,7 @@ struct DashboardView: View {
         .task { await model.scan() }
         .alert("Something went wrong", isPresented: errorIsPresented) {
             Button("OK") { model.errorMessage = nil }
+            Button("Show Log") { model.errorMessage = nil; showLog() }
         } message: {
             Text(model.errorMessage ?? "")
         }

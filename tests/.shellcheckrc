@@ -1,0 +1,3 @@
+# Every check in tests/cases is written `<condition>; check "name" $?`:
+# $? is meant to be the condition's status, which is what SC2319 warns about.
+disable=SC2319

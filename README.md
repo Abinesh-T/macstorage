@@ -1,6 +1,6 @@
 # macstorage
 
-**Reclaim disk space on macOS. One bash file. No app, no account, no telemetry.**
+**Reclaim disk space on macOS. One auditable bash script and an optional Mac app. No account, no telemetry, nothing deleted until you say so.**
 
 ![The MacStorage app: disk usage, what is reclaimable per category, tick boxes and a Clean button](docs/app.png)
 
@@ -80,6 +80,28 @@ that are installed but idle — are reported by
 
 ## Install
 
+Two things to install, separately or together: the **command line** and the
+**Mac app**. The app carries its own copy of the engine, so it needs nothing
+else.
+
+### Mac app
+
+```bash
+brew install --cask abinesh-t/tap/macstorage-app
+```
+
+Or download `MacStorage-<version>.zip` from the
+[latest release](https://github.com/abinesh-t/macstorage/releases/latest),
+unzip it and move **MacStorage** to Applications. It runs on macOS 14 Sonoma
+or later, on Apple silicon and Intel.
+
+The first time you open it, macOS may say it cannot verify the developer:
+open **System Settings › Privacy & Security** and click **Open Anyway**. macOS
+asks only once. (This goes away once releases are notarized with an Apple
+Developer ID; see [docs/RELEASING.md](docs/RELEASING.md).)
+
+### Command line
+
 **Homebrew** (recommended — handles updates)
 
 ```bash
@@ -110,8 +132,18 @@ cd macstorage && ./bin/macstorage
 Requires macOS and the stock `/bin/bash` (3.2). No dependencies.
 
 Homebrew and the installer both give you a single self-contained file, built
-from the modules under `src/`. Each release attaches that file and its
-checksum.
+from the modules under `src/`. Each release attaches that file, the app and
+their checksums.
+
+### Update
+
+```bash
+brew update && brew upgrade                  # both, when installed with Homebrew
+curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash   # the installer, again
+```
+
+A downloaded app is updated by downloading the new zip. Neither the app nor
+the script checks for updates on its own: that would be a network call.
 
 ### Uninstall
 
@@ -120,7 +152,9 @@ registered:
 
 ```bash
 rm -f ~/.local/bin/macstorage      # or: brew uninstall macstorage
+brew uninstall --cask macstorage-app   # or drag /Applications/MacStorage.app to the Trash
 rm -rf ~/.config/macstorage        # saved settings and past reports
+rm -rf ~/Library/Logs/macstorage   # the activity log
 ```
 
 If you used `--install` or `--link`, remove the marked blocks from `~/.zshrc`
@@ -140,6 +174,11 @@ macstorage --uninstall APP  move an app and the files it left behind to the Tras
 macstorage --find           report personal files and idle AI agent CLIs / IDEs, delete nothing
 macstorage --docker         where Docker's disk image lives, and whether pruning helps
 macstorage --status         free space and link health, one screen
+macstorage --system         root-owned system files, with the command for each
+macstorage --dev            programming runtimes, SDKs and caches, by language
+macstorage --venvs          Python virtual environments and conda envs
+macstorage --links          folders that can move to an external drive
+macstorage --log            what macstorage changed: every delete, move and rebuild
 macstorage --help           everything, with a "not sure what to run?" guide
 ```
 
@@ -199,12 +238,21 @@ for the password; if that is refused, the app and its data are left alone.
 
 ### Mac app
 
-A native SwiftUI app for people who would rather not use a terminal. It shows
-how full the disk is, a bar per category split by risk tier, and every item
-behind it. Tick what you want gone — or pick Junk, Safe or Deep — press
-**Clean…**, and confirm. A second tab, **Uninstall Apps**, lists your apps;
-choosing one shows the app and every left-behind file before anything moves
-to the Trash.
+A native SwiftUI app for people who would rather not use a terminal
+([install](#mac-app)). Its tabs:
+
+| Tab | What it does |
+|---|---|
+| **Clean Up** | How full the disk is, a bar per category split by risk tier, and every item behind it. Tick what you want gone — or pick Junk, Safe or Deep — press **Clean…**, and confirm |
+| **Uninstall Apps** | Your apps with sizes. Choosing one shows the app and every file it left behind before anything moves to the Trash |
+| **System Files** | Root-owned files (`--system`), nothing ticked by default; macOS asks for the administrator password |
+| **External Drive** | Move developer folders to a drive one at a time, move them back, relink. Shown only while a drive is plugged in |
+| **Programming** | Runtimes, SDKs, emulators and caches per language; Python's environments, with Rebuild and Remove |
+
+**Activity Log** in the toolbar (⌘L) lists every change the app or the
+command line made. ⌘R rescans.
+
+To build it yourself:
 
 ```bash
 git clone https://github.com/abinesh-t/macstorage.git
@@ -218,10 +266,27 @@ delete, and `--uninstall` for apps. `--only` refuses any path that is not in the
 cannot delete anything the command line couldn't. It makes no network
 connections either.
 
-It is built locally and ad-hoc signed, so it runs on the Mac that built it.
-There is no downloadable, notarized build yet. If a category you expect is
-missing, macOS may be hiding that folder: grant the app Full Disk Access in
-System Settings > Privacy & Security.
+If a category you expect is missing, macOS may be hiding that folder: grant
+the app Full Disk Access in System Settings › Privacy & Security.
+
+### What it changed: the activity log
+
+Every run that deletes, moves, rebuilds or uninstalls something is recorded in
+`~/Library/Logs/macstorage/macstorage.log`, whether it came from the terminal
+or the Mac app: when, the exact command, whether it worked, and everything it
+printed. Scans and dry runs are not recorded, so the log stays a list of real
+changes.
+
+```
+macstorage --log            the last 10 entries
+macstorage --log --all      all of them
+```
+
+In the Mac app, **Activity Log** in the toolbar (or ⌘L) shows the same
+entries, newest first, with Reveal in Finder and Open in Console; an error
+message has a **Show Log** button. The file is plain text, rolls over to
+`macstorage.log.1` at 1 MB, and is never touched by the cleanup of
+`~/Library/Logs`.
 
 ### System data
 
@@ -281,6 +346,26 @@ configuring.
 A disk counts as external when it is a writable volume under `/Volumes` that is
 not part of the boot disk, so network shares and installer images are ignored.
 
+### Programming tools
+
+```bash
+macstorage --dev            # runtimes, SDKs, emulators and caches, by language
+```
+
+`--dev` lists what each language has installed: Node versions from nvm, fnm,
+Volta and Homebrew; Python from pyenv, uv and Homebrew; JDKs from jenv,
+SDKMAN, Homebrew and `/Library/Java`; Ruby from rbenv and rvm; Rust
+toolchains; the Flutter SDK; the Android SDK and emulators; Xcode's build
+data and simulators; and each language's caches, with sizes. Version managers
+on an external disk (`/Volumes/SSD/.nvm`) are found too. A language with
+nothing installed is left out. It changes nothing.
+
+The Mac app's **Programming** tab shows the same, one language at a time,
+with Python's environments under Python. A cache that is in the cleanup
+manifest can be deleted there; runtime versions, SDKs and emulators are only
+listed — remove those with the tool that installed them (`nvm uninstall`,
+`pyenv uninstall`, `brew uninstall`, Android Studio).
+
 ### Python environments
 
 ```bash
@@ -296,7 +381,7 @@ it was made with is gone, which happens after a Homebrew Python is removed or
 Homebrew is reinstalled. Rebuild recreates it with the same Python version
 and the packages it had, read from the venv itself (pinned versions, editable
 installs kept). It uses `uv` when installed, else a matching `pythonX.Y`. The
-Mac app's **Python** tab does the same.
+Mac app shows them under **Programming › Python**.
 
 Conda's package downloads are cleaned at `--safe`, and the unpacked packages
 no environment uses with `conda clean`. Conda, Poetry and Pipenv environments
@@ -313,10 +398,12 @@ macstorage --doctor --apply     # repair links after unplugging the drive
 macstorage --unlink             # move everything back
 ```
 
-To move folders one at a time, use the Mac app's **External Drive** tab, or:
+To move folders one at a time, use the Mac app's **External Drive** tab — shown
+only while an external drive is plugged in — or:
 
 ```bash
 macstorage --links                                           # what can move, and where each is
+macstorage --drives                                          # external drives plugged in
 macstorage --link /Volumes/YourDrive --only ~/.android/avd --apply
 macstorage --unlink --only ~/.android/avd --apply            # bring it back
 macstorage --doctor --only ~/.android/avd --apply            # relink a broken one
@@ -363,23 +450,29 @@ bin/macstorage      entry point: loads the modules below, in order
 src/
   manifest.sh       every path that may be deleted — the whole deletion surface
   core.sh           version, run state, terminal output
+  log.sh            the activity log of changes
   fs.sh             sizes, disk usage, and purge(), the only function that deletes
   volumes.sh        external disks: which are plugged in, what on them is cleanable
   tools.sh          which AI tools are installed, and what uninstalled ones left
   system.sh         stale caches and temp files, state left by removed apps
   scan.sh           sizes the manifest once, for --pick and --json
   cli.sh            help text and flag parsing
-  main.sh           dispatch and report capture
+  main.sh           dispatch, logging and report capture
   commands/         one file per command: audit, reclaim, pick, admin,
-                    uninstall, find, docker, link, status, selfinstall
-scripts/build.sh    inlines the modules into dist/macstorage, the file that ships
+                    uninstall, find, docker, link, python, dev, status,
+                    selfinstall
 app/                the SwiftUI Mac app (a Swift package)
-  Sources/MacStorageKit/   models, engine service, dashboard state — no views
+  Sources/MacStorageKit/   models and the engine service — no views
   Sources/MacStorage/      the views
-scripts/build-app.sh       builds dist/MacStorage.app with the engine inside
+scripts/
+  build.sh          inlines the modules into dist/macstorage, the file that ships
+  build-app.sh      builds dist/MacStorage.app with the engine inside
+  make-icon.swift   draws the app icon
+  update-tap.sh     writes a release's formula and cask into the Homebrew tap
 tests/              run.sh, lib/ (harness), cases/ (one file per area)
-Formula/            Homebrew formula
-docs/               safety model, Homebrew and publishing notes
+Formula/            Homebrew formula (the command line)
+Casks/              Homebrew cask (the app)
+docs/               safety model, release procedure
 ```
 
 `make help` lists the developer tasks.

@@ -19,6 +19,8 @@ public protocol Engine: Sendable {
     func cleanSystem(taskIDs: [String]) async throws -> String
     /// Folders that can live on an external drive and where each is now. Changes nothing.
     func links() async throws -> LinkReport
+    /// External drives plugged in now. Quick: sizes no folders. Changes nothing.
+    func drives() async throws -> [ScanReport.Volume]
     /// Moves the folder to the drive and links it back; the drive is remembered.
     func moveToDrive(path: String, drive: String) async throws -> String
     /// Copies the folder back to this Mac and removes the drive's copy.
@@ -31,6 +33,10 @@ public protocol Engine: Sendable {
     func rebuildEnv(path: String) async throws -> String
     /// Moves an environment to the Trash.
     func removeEnv(path: String) async throws -> String
+    /// Programming tools by language: runtimes, SDKs, emulators, caches. Changes nothing.
+    func devTools() async throws -> DevReport
+    /// What macstorage changed, newest first. Scans are not in it. Changes nothing.
+    func activityLog() async throws -> ActivityLog
 }
 
 public enum EngineError: LocalizedError, Equatable {
@@ -109,6 +115,10 @@ public struct EngineService: Engine {
         try decode(LinkReport.self, from: try await run(["--links", "--json"]))
     }
 
+    public func drives() async throws -> [ScanReport.Volume] {
+        try decode(DriveList.self, from: try await run(["--drives", "--json"])).drives
+    }
+
     // Each passes --only: without it the engine would act on every folder,
     // and --link would run a full cleanup first.
     public func moveToDrive(path: String, drive: String) async throws -> String {
@@ -135,6 +145,14 @@ public struct EngineService: Engine {
         try await run(["--venvs", "--remove", "--only", path, "--apply"])
     }
 
+    public func devTools() async throws -> DevReport {
+        try decode(DevReport.self, from: try await run(["--dev", "--json"]))
+    }
+
+    public func activityLog() async throws -> ActivityLog {
+        try decode(ActivityLog.self, from: try await run(["--log", "--json"]))
+    }
+
     private func decode<T: Decodable>(_ type: T.Type, from output: String) throws -> T {
         do {
             return try JSONDecoder().decode(type, from: Data(output.utf8))
@@ -156,6 +174,10 @@ public struct EngineService: Engine {
             // The stock bash, as the engine is written for it.
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = [script.path] + arguments
+            // Marks the engine's log entries as coming from the app, not the terminal.
+            var environment = ProcessInfo.processInfo.environment
+            environment["MACSTORAGE_CALLER"] = "app"
+            process.environment = environment
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe

@@ -21,6 +21,7 @@ private actor FakeLinkEngine: Engine {
     func cleanSystem(taskIDs: [String]) async throws -> String { "" }
     func links() async throws -> LinkReport { report }
 
+    func drives() async throws -> [ScanReport.Volume] { report.drives }
     func moveToDrive(path: String, drive: String) async throws -> String {
         try record("move \(path) \(drive)", path: path, to: .linked)
     }
@@ -36,6 +37,8 @@ private actor FakeLinkEngine: Engine {
     func pythonEnvs() async throws -> [PythonEnv] { [] }
     func rebuildEnv(path: String) async throws -> String { "" }
     func removeEnv(path: String) async throws -> String { "" }
+    func activityLog() async throws -> ActivityLog { .empty }
+    func devTools() async throws -> DevReport { .empty }
 
     private func record(_ call: String, path: String, to state: LinkFolder.State) throws -> String {
         if fail { throw EngineError.failed(status: 1, output: "Gradle caches is in use") }
@@ -133,6 +136,29 @@ final class LinkModelTests: XCTestCase {
         guard case .unavailable = model.action(for: try folder(model, "android-avd")) else {
             return XCTFail("nothing can move with no drive plugged in")
         }
+    }
+
+    func testTheScreenIsShownOnlyWhileADriveIsPluggedIn() async throws {
+        let (plugged, _) = try await loaded()
+        XCTAssertTrue(plugged.hasDrive)
+        // Folders already on the drive do not keep the screen: none of them can
+        // be moved back or relinked until the drive returns.
+        let (unplugged, _) = try await loaded(reportJSON(mounted: false, npm: "offline"))
+        XCTAssertFalse(unplugged.hasDrive)
+        XCTAssertFalse(LinkModel(engine: nil).hasDrive)
+    }
+
+    func testTheQuickDriveCheckDecidesWithoutLoadingFolders() async throws {
+        let report = try JSONDecoder().decode(LinkReport.self, from: Data(reportJSON().utf8))
+        let model = LinkModel(engine: FakeLinkEngine(report: report))
+        await model.refreshDrives()
+        XCTAssertTrue(model.hasDrive)
+        XCTAssertTrue(model.folders.isEmpty)
+
+        let none = try JSONDecoder().decode(LinkReport.self, from: Data(reportJSON(mounted: false, npm: "offline").utf8))
+        let unplugged = LinkModel(engine: FakeLinkEngine(report: none))
+        await unplugged.refreshDrives()
+        XCTAssertFalse(unplugged.hasDrive)
     }
 
     func testWithNothingOnADriveTheFirstPluggedInDriveIsChosen() async throws {

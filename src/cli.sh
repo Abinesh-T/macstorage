@@ -104,11 +104,19 @@ ${B}OPTIONAL — RELOCATION${N}
   ${C}--doctor${N}       Repair symlinks after the drive was unplugged.
   ${C}--unlink${N}       Move everything back to the internal disk.
   ${C}--links${N}        List the folders that can move and where each one is now.
+  ${C}--drives${N}       List the external drives plugged in, with free space. Quick:
+                  sizes no folders.
   ${C}--only <path>${N}  With --link, --doctor or --unlink: act on that folder only,
                   e.g. --link /Volumes/SSD --only ~/.gradle --apply
                   Nothing is moved while the program using it runs, or when
                   the other disk has too little room. Homebrew is never moved:
                   its installs cannot read an external drive.
+
+${B}PROGRAMMING TOOLS${N}
+  ${C}--dev${N}          The programming tools on this Mac, by language: runtime
+                  versions (nvm, pyenv, rbenv, jenv, SDKMAN, rustup, Homebrew),
+                  SDKs and emulators, and caches, each with its size. Changes
+                  nothing; languages with nothing installed are left out.
 
 ${B}PYTHON ENVIRONMENTS${N}
   ${C}--venvs${N}        List virtual environments (in your home folder and on
@@ -127,6 +135,10 @@ ${B}OTHER${N}
   ${C}--apply${N}        Actually do it. Without this, everything is a dry run.
   ${C}--yes${N}          Confirm level 4 destructive operations.
   ${C}--status${N}       Free space + link health, one screen.
+  ${C}--log${N}          What macstorage changed, newest last: every run that deleted,
+                  moved, rebuilt or uninstalled something, from the terminal
+                  or the Mac app, with its output. ${C}--log --all${N} prints it all.
+                  Scans and dry runs are not logged.
   ${C}--install${N}      Add a 'macstorage' command to ~/.zshrc.
   ${C}--no-report${N}    Skip writing a report file.
   ${C}-h, --help${N}     This text.
@@ -166,6 +178,8 @@ ${B}WHAT THIS WILL NEVER DELETE${N}
 ${B}FILES${N}
   ~/.config/macstorage/config          remembered --link target
   ~/.config/macstorage/report-*.txt    last 10 reports
+  ~/Library/Logs/macstorage/macstorage.log
+                                       what was changed (also in Console.app)
 EOF
 }
 
@@ -196,9 +210,13 @@ while [ $# -gt 0 ]; do
     --unlink)     UNLINK=1 ;;
     --links)      LINKS=1; WRITE_REPORT=0 ;;
     --venvs)      VENVS=1; WRITE_REPORT=0 ;;
+    --dev)        DEV=1; WRITE_REPORT=0 ;;
+    --drives)     DRIVES=1; WRITE_REPORT=0 ;;
     --rebuild)    VENV_ACTION=rebuild ;;
     --remove)     VENV_ACTION=remove ;;
     --status)     STATUS=1; WRITE_REPORT=0 ;;
+    --log)        SHOW_LOG=1; WRITE_REPORT=0 ;;
+    --all)        LOG_ALL=1 ;;
     --install)    INSTALL=1; WRITE_REPORT=0 ;;
     --erase-sims) ERASE_SIMS=1 ;;
     --no-report)  WRITE_REPORT=0 ;;
@@ -210,7 +228,7 @@ while [ $# -gt 0 ]; do
 done
 case "$LEVEL" in
   1|2|3) ;;
-  4) ERASE_SIMS=1; DOCKER_PRUNE=1 ;;
+  4) ERASE_SIMS=1 ;;
   *) printf '%sinvalid level:%s %s  (use 1-4, or --junk / --safe / --deep / --max)\n' "$R" "$N" "$LEVEL"; exit 2 ;;
 esac
 }
@@ -222,6 +240,9 @@ load_config(){
   mkdir -p "$CFG_DIR"
   if [ -n "$LINK_ROOT" ]; then
     LINK_ROOT="${LINK_ROOT%/}"; printf 'LINK_ROOT=%s\n' "$LINK_ROOT" > "$CFG_FILE"
-  elif [ -f "$CFG_FILE" ]; then . "$CFG_FILE"; LINK_ROOT="${LINK_ROOT:-}"; fi
+  elif [ -f "$CFG_FILE" ]; then
+    # shellcheck source=/dev/null  # the saved settings, written by the line above
+    . "$CFG_FILE"; LINK_ROOT="${LINK_ROOT:-}"
+  fi
   DEVCACHE="${LINK_ROOT:+$LINK_ROOT/devcache}"
 }
