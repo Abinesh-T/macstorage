@@ -37,7 +37,7 @@ before reporting.
 The whole point of this project is that you can check it yourself.
 
 ```bash
-# read it — it's one file
+# read it — what you installed is one file
 less "$(command -v macstorage)"
 
 # confirm it makes no network calls

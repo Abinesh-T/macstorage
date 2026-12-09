@@ -19,13 +19,12 @@ Everything assumes `abinesh-t`. If that's wrong:
 grep -rl 'abinesh-t' . --exclude-dir=.git | xargs sed -i '' 's/abinesh-t/YOURNAME/g'
 ```
 
-Appears in: README.md, install.sh, Formula/macstorage.rb, macstorage (header).
+Appears in: README.md, install.sh, Formula/macstorage.rb, bin/macstorage (header).
 
 ## 3. Run the checks
 
 ```bash
-bash tests/test.sh
-shellcheck --severity=warning macstorage install.sh tests/test.sh   # brew install shellcheck
+make check      # needs shellcheck: brew install shellcheck
 ```
 
 ## 4. Create the repo
@@ -61,6 +60,9 @@ directory, and push. Verify before announcing:
 brew install abinesh-t/tap/macstorage
 brew audit --strict --online macstorage
 ```
+
+The one-line installer downloads the `macstorage` file attached to the latest
+GitHub release, so it also only works once the first release is published.
 
 Until that repo exists, the `brew install` line in your README doesn't work —
 so either finish this step or remove that section.
