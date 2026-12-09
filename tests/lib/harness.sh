@@ -24,7 +24,32 @@ PROC_TAG="macstorage-test-$$"
 # through a variable so the checks don't read as an unexpanded tilde.
 # shellcheck disable=SC2034  # read by tests/cases
 TILDE='~'
-trap 'rm -rf "$SANDBOX"' EXIT
+trap 'rm -rf "$SANDBOX" "$SYSTEM_STANDINS"' EXIT
+
+# Commands that change the machine itself rather than $HOME: Chrome's settings
+# (`defaults write`) and the simulators (`xcrun simctl`). They ignore $HOME, so
+# a test run once pointed the developer's real Chrome cache into a deleted
+# sandbox. Stand-ins first on PATH record each call in $SYSTEM_CALLS instead;
+# reads go through to the real `defaults`. Outside the sandbox so fixture()
+# cannot wipe them.
+SYSTEM_STANDINS=$(mktemp -d)
+SYSTEM_CALLS="$SYSTEM_STANDINS/calls.log"
+: > "$SYSTEM_CALLS"
+cat > "$SYSTEM_STANDINS/defaults" <<'FAKE'
+#!/bin/bash
+case "${1:-}" in read|read-type|domains|find|export) exec /usr/bin/defaults "$@" ;; esac
+printf 'defaults %s\n' "$*" >> "${0%/*}/calls.log"
+FAKE
+cat > "$SYSTEM_STANDINS/xcrun" <<'FAKE'
+#!/bin/bash
+printf 'xcrun %s\n' "$*" >> "${0%/*}/calls.log"
+FAKE
+chmod +x "$SYSTEM_STANDINS/defaults" "$SYSTEM_STANDINS/xcrun"
+# The real setting as the run found it; tests/cases/18-security.sh checks it
+# is unchanged. The name is unusual on purpose: a case that set its own
+# FAKEBIN once took the stand-ins off PATH.
+# shellcheck disable=SC2034  # read by tests/cases
+REAL_CHROME_CACHE=$(/usr/bin/defaults read com.google.Chrome DiskCacheDir 2>/dev/null)
 
 # MACSTORAGE_VOLUMES is always set, empty by default, so a run never detects
 # (or touches) the external disks plugged into the machine running the suite.
@@ -33,7 +58,8 @@ trap 'rm -rf "$SANDBOX"' EXIT
 # the BREW_PREFIXES and SYSTEM_JVMS seams keep --dev off the real runtimes.
 # PROC_TAG: only stand-in processes carrying it count as "in use", never the
 # machine's own (a Gradle daemon from Android Studio, say).
-run(){ HOME="$SANDBOX" MACSTORAGE_VOLUMES="${VOLUMES:-}" MACSTORAGE_NO_FINDER=1 MACSTORAGE_NO_ADMIN=1 MACSTORAGE_NO_PRUNE=1 MACSTORAGE_BIN_DIRS="${BIN_DIRS:-}" MACSTORAGE_TMP_DIRS="${TMP_DIRS:-}" MACSTORAGE_BAK_ROOTS="${BAK_ROOTS:-}" MACSTORAGE_BAK_CACHE_MIN=0 MACSTORAGE_CONDA_BASE="${CONDA_BASE:-}" MACSTORAGE_BREW_PREFIXES="${BREW_PREFIXES:-}" MACSTORAGE_SYSTEM_JVMS="${SYSTEM_JVMS:-$SANDBOX/no-jvms}" MACSTORAGE_PROC_TAG="$PROC_TAG" MACSTORAGE_APP_DIRS="${MACSTORAGE_APP_DIRS:-$SANDBOX/Applications}" bash "$SCRIPT" "$@" 2>&1; }
+# PATH starts with the stand-ins above.
+run(){ PATH="$SYSTEM_STANDINS:$PATH" HOME="$SANDBOX" MACSTORAGE_VOLUMES="${VOLUMES:-}" MACSTORAGE_NO_FINDER=1 MACSTORAGE_NO_ADMIN=1 MACSTORAGE_NO_PRUNE=1 MACSTORAGE_BIN_DIRS="${BIN_DIRS:-}" MACSTORAGE_TMP_DIRS="${TMP_DIRS:-}" MACSTORAGE_BAK_ROOTS="${BAK_ROOTS:-}" MACSTORAGE_BAK_CACHE_MIN=0 MACSTORAGE_CONDA_BASE="${CONDA_BASE:-}" MACSTORAGE_BREW_PREFIXES="${BREW_PREFIXES:-}" MACSTORAGE_SYSTEM_JVMS="${SYSTEM_JVMS:-$SANDBOX/no-jvms}" MACSTORAGE_PROC_TAG="$PROC_TAG" MACSTORAGE_APP_DIRS="${MACSTORAGE_APP_DIRS:-$SANDBOX/Applications}" bash "$SCRIPT" "$@" 2>&1; }
 has(){    case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 hasnt(){  case "$1" in *"$2"*) return 1 ;; *) return 0 ;; esac; }
 
