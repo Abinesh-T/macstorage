@@ -3,7 +3,7 @@
 # core — version, run state, terminal output helpers
 #===============================================================================
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 CFG_DIR="$HOME/.config/macstorage"
 CFG_FILE="$CFG_DIR/config"
 H="$HOME"

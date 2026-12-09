@@ -6,6 +6,56 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-09
+
+A security release. Everyone on 1.0.0 or 1.1.0 should update: several of
+these could delete files outside what macstorage meant to clean, or run code.
+Each fix has a regression test.
+
+### Security
+- **Critical (1.1.0):** a file name containing a line break, in a folder
+  macstorage cleans by age (app logs, caches, temporary files), could make
+  `--apply` delete a folder next to where macstorage was started. Names are
+  now read safely, names with a line break are skipped, and nothing is ever
+  deleted outside the folder being cleaned
+- **High:** the drive chosen with `--link` was saved in a way that ran its
+  name as shell code on every later run, and the `~/.zshrc` block wrote it
+  unquoted. A drive named with `$(…)` could run commands; a name with a
+  space (`My Passport`) was forgotten, so `--unlink` refused. The setting is
+  now read as plain text (old settings included) and `~/.zshrc` quotes it
+- **High:** when a cache path was a link someone made by hand (to Documents,
+  a project, another disk), `--apply` emptied whatever it pointed at. Only
+  links into the drive folder `--link` made are emptied now; others are left
+  alone and the run says so. `--unlink` leaves such links alone too
+- `--find` suggested `rm "…"` commands that ran code from the file name when
+  pasted. Suggestions now use single quotes, and control characters in names
+  are printed as `?`
+- The "in use" check read folder names as patterns, so a program running from
+  a folder like `project (1)` was missed before a move or rebuild
+- `--venvs --rebuild` passed package metadata to pip unchecked, so a package
+  name could become a pip option (another package index). Values are checked
+  and anything else is skipped with a warning
+- Mac app: signed with the hardened runtime; the engine gets a minimal,
+  fixed environment and starts in the home folder; `MACSTORAGE_BIN` works
+  in debug builds only
+- `~/.config/macstorage` (reports listing paths, apps and drives) is private
+  to the account; report pruning no longer splits names with spaces; output
+  can no longer add fake entries to the activity log; an app named `..app`
+  is refused by `--uninstall`
+
+### Changed
+- Releases carry signed build attestations; `install.sh` verifies them when
+  the GitHub CLI is signed in (`MACSTORAGE_SKIP_VERIFY=1` for older releases).
+  `SHA256SUMS` lists only attached files, so `shasum -c` passes cleanly
+- The release workflow pins every action to a commit, writes to the
+  repository only in the publish job, publishes with `gh` as a draft first,
+  and keeps no tokens on disk. Dependabot proposes action updates
+- `SECURITY.md`, `--help` and the README now state the two exceptions:
+  `--venvs --rebuild` downloads packages, and `--system --apply` acts as root
+  through macOS's password dialog. The `--system` labels say what erasing the
+  system log and Time Machine local snapshots removes
+- The test suite no longer changes the real Chrome settings or simulators
+
 ## [1.1.0] — 2026-12-09
 
 ### Added
