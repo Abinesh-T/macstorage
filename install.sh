@@ -4,7 +4,9 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
 #
-# Installs a single file to ~/.local/bin/macstorage (or $PREFIX/bin).
+# Installs a single file to ~/.local/bin/macstorage (or $PREFIX/bin): the
+# macstorage attached to the latest GitHub release. Pin one with
+# MACSTORAGE_VERSION=1.2.3.
 # Adds nothing to your login items, installs no background agent, and makes no
 # network calls beyond downloading the script itself.
 #
@@ -13,10 +15,11 @@
 set -euo pipefail
 
 REPO="abinesh-t/macstorage"
-BRANCH="${MACSTORAGE_BRANCH:-main}"
+WANTED="${MACSTORAGE_VERSION:-}"
 PREFIX="${PREFIX:-$HOME/.local}"
 BIN="$PREFIX/bin"
-URL="https://raw.githubusercontent.com/$REPO/$BRANCH/macstorage"
+if [ -n "$WANTED" ]; then URL="https://github.com/$REPO/releases/download/v${WANTED#v}/macstorage"
+else URL="https://github.com/$REPO/releases/latest/download/macstorage"; fi
 
 if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; N=$'\033[0m'
 else B=""; G=""; Y=""; N=""; fi
@@ -35,7 +38,8 @@ tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
 echo "  downloading $URL"
-curl -fsSL "$URL" -o "$tmp"
+curl -fsSL "$URL" -o "$tmp" \
+  || { echo "  download failed — is there a published release${WANTED:+ named v${WANTED#v}}?"; exit 1; }
 
 # sanity-check what we downloaded before making it executable
 head -1 "$tmp" | grep -q '^#!/usr/bin/env bash' \

@@ -37,10 +37,10 @@ else
 fi
 
 # The version in the formula should match the script it ships.
-SCRIPT_VER=$(grep -m1 '^VERSION=' "$ROOT/macstorage" | cut -d'"' -f2)
+SCRIPT_VER=$(grep -m1 '^VERSION=' "$ROOT/src/core.sh" | cut -d'"' -f2)
 if [ "$SCRIPT_VER" != "$VER" ]; then
-  die "VERSION in macstorage is $SCRIPT_VER but you asked for $VER.
-Bump the script first, then tag, then run this."
+  die "VERSION in src/core.sh is $SCRIPT_VER but you asked for $VER.
+Bump it there first, then tag, then run this."
 fi
 
 URL="https://github.com/$REPO/archive/refs/tags/v$VER.tar.gz"

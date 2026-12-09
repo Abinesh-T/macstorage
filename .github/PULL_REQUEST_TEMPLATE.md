@@ -16,8 +16,7 @@
 
 ### All changes
 
-- [ ] `bash tests/test.sh` passes
-- [ ] `shellcheck --severity=warning macstorage` is clean
+- [ ] `make check` passes (shellcheck, the suite on the sources, the suite on the built file)
 - [ ] Works on bash 3.2 (no associative arrays, no `mapfile`, no `${var^^}`)
 - [ ] Dry run is still the default; the change is a no-op without `--apply`
 - [ ] Running twice in a row is still safe

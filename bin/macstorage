@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#===============================================================================
+# macstorage — reclaim disk space on macOS, safely and transparently.
+#
+# Copyright (C) 2026 Abinesh Thiruppathi
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU General Public License as published by the Free Software
+# Foundation, either version 3 of the License, or (at your option) any later
+# version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# https://github.com/abinesh-t/macstorage
+#
+# Design rules, in order of priority:
+#   1. Never delete anything the user cannot regenerate or re-download.
+#   2. Dry run by default. Deleting requires an explicit --apply.
+#   3. No network access. No telemetry. Ships as one file you can read.
+#   4. Every path or rule is listed in the manifest. Nothing is globbed blindly;
+#      the few age rules only take what has sat untouched for weeks.
+#   5. Idempotent. Re-running is always safe.
+#===============================================================================
+
+set -uo pipefail
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+# Modules, in load order. In the repository each line sources a file under
+# src/; scripts/build.sh replaces each line with that file's contents, which is
+# why the released macstorage is a single self-contained file.
+SRC="$(dirname "$SELF")/../src"  # build:strip
+[ -f "$SRC/core.sh" ] || { echo "macstorage: src/ not found next to bin/ — run it from a checkout, or build with scripts/build.sh" >&2; exit 1; }  # build:strip
+. "$SRC/core.sh"
+. "$SRC/manifest.sh"
+. "$SRC/fs.sh"
+. "$SRC/volumes.sh"
+. "$SRC/tools.sh"
+. "$SRC/system.sh"
+. "$SRC/scan.sh"
+. "$SRC/cli.sh"
+. "$SRC/commands/audit.sh"
+. "$SRC/commands/reclaim.sh"
+. "$SRC/commands/pick.sh"
+. "$SRC/commands/docker.sh"
+. "$SRC/commands/find.sh"
+. "$SRC/commands/uninstall.sh"
+. "$SRC/commands/admin.sh"
+. "$SRC/commands/link.sh"
+. "$SRC/commands/python.sh"
+. "$SRC/commands/status.sh"
+. "$SRC/commands/selfinstall.sh"
+. "$SRC/main.sh"
+
+macstorage "$@"

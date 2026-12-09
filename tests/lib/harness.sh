@@ -1,0 +1,50 @@
+# shellcheck shell=bash
+#===============================================================================
+# Test harness: assertions, the sandbox $HOME, and the base fixture.
+#
+# Output is captured into variables rather than piped into `grep -q`.
+# `grep -q` exits on first match, which SIGPIPEs the producer, which `pipefail`
+# then reports as a failure. Capture first, match second.
+#===============================================================================
+
+PASS=0; FAIL=0
+
+if [ -t 1 ]; then G=$'\033[32m'; R=$'\033[31m'; B=$'\033[1m'; N=$'\033[0m'
+else G=""; R=""; B=""; N=""; fi
+
+section(){ printf '\n%s%s%s\n' "$B" "$1" "$N"; }
+ok(){  PASS=$((PASS+1)); printf '  %sPASS%s %s\n' "$G" "$N" "$1"; }
+bad(){ FAIL=$((FAIL+1)); printf '  %sFAIL%s %s\n' "$R" "$N" "$1"
+       [ -n "${2:-}" ] && printf '        %s\n' "$2"; return 0; }
+check(){ if [ "$2" = 0 ]; then ok "$1"; else bad "$1" "${3:-}"; fi; }
+
+SANDBOX=$(mktemp -d)
+trap 'rm -rf "$SANDBOX"' EXIT
+
+# MACSTORAGE_VOLUMES is always set, empty by default, so a run never detects
+# (or touches) the external disks plugged into the machine running the suite.
+# MACSTORAGE_NO_FINDER keeps a failed move from reaching the real Finder.
+# MACSTORAGE_CONDA_BASE is always set too, so the real conda is never used.
+run(){ HOME="$SANDBOX" MACSTORAGE_VOLUMES="${VOLUMES:-}" MACSTORAGE_NO_FINDER=1 MACSTORAGE_NO_ADMIN=1 MACSTORAGE_BIN_DIRS="${BIN_DIRS:-}" MACSTORAGE_TMP_DIRS="${TMP_DIRS:-}" MACSTORAGE_BAK_ROOTS="${BAK_ROOTS:-}" MACSTORAGE_BAK_CACHE_MIN=0 MACSTORAGE_CONDA_BASE="${CONDA_BASE:-}" MACSTORAGE_APP_DIRS="${MACSTORAGE_APP_DIRS:-$SANDBOX/Applications}" bash "$SCRIPT" "$@" 2>&1; }
+has(){    case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+hasnt(){  case "$1" in *"$2"*) return 1 ;; *) return 0 ;; esac; }
+
+fixture(){
+  rm -rf "${SANDBOX:?}"/* "${SANDBOX:?}"/.[!.]* 2>/dev/null
+  mkdir -p "$SANDBOX"/.Trash \
+           "$SANDBOX"/.npm/_cacache \
+           "$SANDBOX"/.gradle/caches \
+           "$SANDBOX"/Library/Caches/Yarn \
+           "$SANDBOX"/Library/Developer/Xcode/DerivedData \
+           "$SANDBOX/Library/Developer/Xcode/iOS DeviceSupport" \
+           "$SANDBOX"/Documents "$SANDBOX"/Desktop "$SANDBOX"/Pictures
+  head -c 2000000 /dev/urandom > "$SANDBOX"/.Trash/junk
+  head -c 4000000 /dev/urandom > "$SANDBOX"/.npm/_cacache/pkg
+  head -c 3000000 /dev/urandom > "$SANDBOX"/.gradle/caches/dep
+  head -c 3000000 /dev/urandom > "$SANDBOX"/Library/Caches/Yarn/pkg
+  head -c 5000000 /dev/urandom > "$SANDBOX"/Library/Developer/Xcode/DerivedData/build
+  head -c 6000000 /dev/urandom > "$SANDBOX/Library/Developer/Xcode/iOS DeviceSupport/sym"
+  echo "important" > "$SANDBOX"/Documents/thesis.txt
+  echo "important" > "$SANDBOX"/Desktop/notes.txt
+  echo "important" > "$SANDBOX"/Pictures/holiday.jpg
+}

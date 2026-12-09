@@ -51,7 +51,8 @@ curl -fsSL https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.
 
 The release workflow also prints this into `SHA256SUMS`. Either source is fine.
 
-**This is the hash of the source tarball**, not of the `macstorage` script.
+**This is the hash of the source tarball**, not of the built `macstorage`
+file. The formula builds that file from the tarball with `scripts/build.sh`.
 Mixing those two up produces a `SHA256 mismatch` error at install time.
 
 ## Step 3 — create the tap repo
@@ -105,7 +106,7 @@ brew install --build-from-source ./Formula/macstorage.rb
 
 ## Releasing a new version
 
-1. Bump `VERSION` in `macstorage`, update `CHANGELOG.md`, commit
+1. Bump `VERSION` in `src/core.sh`, update `CHANGELOG.md`, commit
 2. `git tag -a v1.1.0 -m "v1.1.0" && git push --tags`
 3. Get the new tarball hash (step 2 above)
 4. In `homebrew-tap`, update `url` and `sha256`, commit, push

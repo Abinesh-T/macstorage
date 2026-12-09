@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for looking. This project stays deliberately small: one file, no
-dependencies, readable in an afternoon.
+Thanks for looking. This project stays deliberately small: it ships as one
+file, has no dependencies, and is readable in an afternoon.
 
 ## The most useful contribution: paths
 
@@ -23,19 +23,37 @@ reports without deleting.
 ```bash
 git clone https://github.com/abinesh-t/macstorage.git
 cd macstorage
-bash tests/test.sh          # runs against a fake HOME, touches nothing real
-shellcheck macstorage       # brew install shellcheck
+make test       # runs against a fake HOME, touches nothing real
+make check      # shellcheck + tests on the sources + tests on the built file
 ```
 
-Both run in CI on every PR.
+`make check` is what CI runs on every PR. It needs shellcheck
+(`brew install shellcheck`).
+
+### Layout
+
+`bin/macstorage` is the entry point. It loads the modules under `src/` in
+order; `scripts/build.sh` inlines them into `dist/macstorage`, the single file
+that Homebrew and the installer ship. `dist/` is build output and is not
+committed.
+
+| Change | File |
+|---|---|
+| Add or re-tier a path | `src/manifest.sh` |
+| A command's behaviour | `src/commands/<command>.sh` |
+| A flag or the help text | `src/cli.sh` |
+| A new module | add the file, then one line in `bin/macstorage` |
+| A test | `tests/cases/` — files run in name order |
+| The Mac app | `app/` — `make app` to build, `make test-app` to test |
 
 ### House rules
 
 - **Bash 3.2.** macOS ships bash 3.2 and always will (licensing). No
   associative arrays, no `mapfile`, no `${var^^}`. If it needs bash 4, it
   doesn't go in.
-- **One file.** `macstorage` stays self-contained. No sourcing helper scripts,
-  no vendored libraries.
+- **Ships as one file.** The sources are modules; the release is one
+  self-contained file. Nothing may be loaded at run time that the build does
+  not inline, and no vendored libraries.
 - **No new dependencies.** Only tools present on a clean macOS install.
 - **Dry run must stay the default.** Any new destructive action needs an
   explicit flag and must be a no-op without `--apply`.
@@ -45,11 +63,11 @@ Both run in CI on every PR.
 
 ### Testing a new path
 
-Add it to `PURGEABLE` with the right tier, then:
+Add it to `PURGEABLE` in `src/manifest.sh` with the right tier, then:
 
 ```bash
-bash tests/test.sh
-./macstorage --pick        # confirm it appears under the right category
+make test
+./bin/macstorage --pick    # confirm it appears under the right category
 ```
 
 ## Commit messages
@@ -63,14 +81,17 @@ Plain and specific. `add Spotify PersistentCache to L2` beats `update`.
   optimisation. They don't work, and they're what makes cleaner apps
   untrustworthy.
 - Telemetry, analytics, update checks, or any network call
-- A GUI. If you want one, build it in a separate repo against this script.
+- Cleanup logic in the GUI. The Mac app under `app/` only calls the script
+  (`--json`, `--apply --only <path>`), and `--only` refuses paths outside the
+  manifest. Anything that decides what is deletable belongs in `src/`, where
+  the command line gets it too.
 - Bash 4+ syntax
 
 ## Releasing
 
 Maintainer only:
 
-1. Bump `VERSION` in `macstorage`
+1. Bump `VERSION` in `src/core.sh`
 2. Update `CHANGELOG.md`
 3. Tag: `git tag -a v1.2.3 -m "v1.2.3" && git push --tags`
 4. Update the Homebrew formula's `url` and `sha256`

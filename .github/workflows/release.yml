@@ -16,19 +16,22 @@ jobs:
       - name: Verify the tag matches VERSION in the script
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          ver=$(grep -m1 '^VERSION=' macstorage | cut -d'"' -f2)
+          ver=$(grep -m1 '^VERSION=' src/core.sh | cut -d'"' -f2)
           echo "tag=$tag script=$ver"
           [ "$tag" = "$ver" ] || {
-            echo "::error::tag $tag does not match VERSION=$ver in macstorage"
+            echo "::error::tag $tag does not match VERSION=$ver in src/core.sh"
             exit 1
           }
 
-      - name: Run tests before releasing
-        run: bash tests/test.sh
+      - name: Build the single file and test it before releasing
+        run: make test test-dist
 
       - name: Build checksums
         run: |
-          shasum -a 256 macstorage install.sh > SHA256SUMS
+          # Checksums are taken from inside dist/ so `shasum -c` finds the
+          # files by the names people download them under.
+          cp install.sh dist/
+          (cd dist && shasum -a 256 macstorage install.sh) > SHA256SUMS
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz" -o src.tar.gz
           echo "tarball sha256 (for the Homebrew formula):"
           shasum -a 256 src.tar.gz | tee -a SHA256SUMS
@@ -37,7 +40,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            macstorage
+            dist/macstorage
             SHA256SUMS
           generate_release_notes: true
           body: |
@@ -52,6 +55,8 @@ jobs:
             ```bash
             curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
             ```
+
+            `macstorage` below is the whole program in one file, built from `src/`.
 
             Verify what you downloaded with `shasum -a 256 -c SHA256SUMS`.
             Nothing is deleted without `--apply`.

@@ -10,7 +10,7 @@
 #   shasum -a 256 <(curl -fsSL https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.gz)
 #
 class Macstorage < Formula
-  desc "Reclaim disk space on macOS - single script, dry run by default"
+  desc "Reclaim disk space on macOS - one auditable script, dry run by default"
   homepage "https://github.com/abinesh-t/macstorage"
   url "https://github.com/abinesh-t/macstorage/archive/refs/tags/v1.0.0.tar.gz"
   sha256 "REPLACE_WITH_RELEASE_TARBALL_SHA256"
@@ -20,7 +20,9 @@ class Macstorage < Formula
   depends_on :macos
 
   def install
-    bin.install "macstorage"
+    # The sources are split into modules; this assembles the single file.
+    system "bash", "scripts/build.sh"
+    bin.install "dist/macstorage"
     doc.install "README.md", "CHANGELOG.md", "docs/SAFETY.md"
   end
 
