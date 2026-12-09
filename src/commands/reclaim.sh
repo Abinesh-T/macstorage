@@ -54,7 +54,9 @@ done
 
 if [ "$LEVEL" -ge 2 ]; then
   sub "package managers — pruned, not deleted ${D}(hardlinked into node_modules)${N}"
-  if [ "$APPLY" = 1 ]; then
+  # These run the user's own pnpm, brew and conda, which write their own
+  # caches as they go. MACSTORAGE_NO_PRUNE turns them off for tests.
+  if [ "$APPLY" = 1 ] && [ -z "${MACSTORAGE_NO_PRUNE:-}" ]; then
     command -v pnpm >/dev/null && { pnpm store prune >/dev/null 2>&1; ok "pnpm store pruned"; }
     command -v brew >/dev/null && { brew cleanup -s --prune=all >/dev/null 2>&1; ok "brew cleaned"; }
     # Only unpacked packages no environment links to; downloads are manifest rows.

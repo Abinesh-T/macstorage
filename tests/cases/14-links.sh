@@ -64,9 +64,13 @@ kill "$daemon" 2>/dev/null; wait "$daemon" 2>/dev/null
 # Regression: the app scans all tabs at once, so another macstorage run's du of
 # a folder matched its busy pattern and hid the Move button. A copy of sleep
 # named du stands in for that du, carrying the pattern on its command line.
+# Re-signed ad-hoc: newer macOS kills a copied system binary on launch, which
+# left nothing running and let this test pass without testing anything.
 mkdir -p "$SANDBOX/readers"; cp /bin/sleep "$SANDBOX/readers/du"
+codesign --force --sign - "$SANDBOX/readers/du" 2>/dev/null
 ( exec -a "du -sk GradleDaemon $PROC_TAG" "$SANDBOX/readers/du" 30 ) & reader=$!
 sleep 0.3
+kill -0 "$reader" 2>/dev/null;            check "the stand-in reader is running" $?
 out=$(run --links --json)
 row=${out#*\"p\":\"$SANDBOX/.gradle\"}; row=${row%%\}*}
 has "$row" '"busy":false';                check "a file tool reading the folder does not make it busy" $? "$row"

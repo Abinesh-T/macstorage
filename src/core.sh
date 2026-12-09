@@ -40,11 +40,12 @@ tilde(){ case "$1" in "$H"/*) printf '~%s' "${1#$H}" ;; *) printf '%s' "$1" ;; e
 # MACSTORAGE_PROC_TAG is the test seam: when set, only processes carrying it
 # count, so a real Gradle daemon on the test machine cannot change a result.
 in_use(){
-  local pid
+  local pid name
   for pid in $(pgrep -f "$1" 2>/dev/null); do
-    case "$(ps -o comm= -p "$pid" 2>/dev/null)" in
-      ''|*/du|du|*/find|find|*/stat|stat|*/rsync|rsync|*/ls|ls) continue ;;
-    esac
+    # The program's own name: ps reports a path, or for a process started
+    # with a custom argv[0] the whole command line ("du -sk /path").
+    name=$(ps -o comm= -p "$pid" 2>/dev/null); name=${name%% *}; name=${name##*/}
+    case "$name" in ''|du|find|stat|rsync|ls) continue ;; esac
     if [ -n "${MACSTORAGE_PROC_TAG:-}" ]; then
       case "$(ps -o args= -p "$pid" 2>/dev/null)" in *"$MACSTORAGE_PROC_TAG"*) ;; *) continue ;; esac
     fi

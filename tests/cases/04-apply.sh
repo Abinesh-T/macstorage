@@ -13,5 +13,5 @@ fixture; run --deep --apply --no-report > /dev/null
 # Runs straight after the --deep --apply above, on the same sandbox.
 section "idempotency"
 out=$(run --deep --apply --no-report)
-has "$out" "Reclaimable at this level: 0 B"; check "second --apply finds nothing" $?
+has "$out" "Reclaimable at this level: 0 B"; check "second --apply finds nothing" $? "$(printf '%s\n' "$out" | grep -E '^ +[0-9.]+ [KMG]?B ')"
 hasnt "$out" "No such file";                 check "second run produces no errors" $?

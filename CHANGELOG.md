@@ -124,6 +124,8 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   them against both the sources and the built file
 
 ### Fixed
+- A folder was marked in use when a file tool reading it had been started
+  under a custom name; the check now reads the program's own name
 - The Mac app could hide Move to Drive on a folder marked "in use" when the
   only process using it was another macstorage scan measuring its size
 - Uninstalling an app that belongs to an administrator (App Store and `.pkg`
