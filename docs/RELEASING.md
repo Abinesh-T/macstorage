@@ -27,7 +27,7 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`:
 | Job | Does |
 |---|---|
 | **build** (macOS) | Refuses a tag that does not match `VERSION`; runs the engine tests under `/bin/bash` 3.2 and the app tests; builds the universal app with its icon; signs and notarizes it when the Developer ID secrets exist, ad-hoc signs it when they don't |
-| **publish** | Creates the GitHub release with `macstorage`, the app zip and `SHA256SUMS` |
+| **publish** | Creates the GitHub release with `macstorage`, the app zip and `SHA256SUMS` (with `gh`, as a draft first, published once every file is attached) |
 | **tap** | Runs `scripts/update-tap.sh`, which writes the formula (new tarball checksum) and the cask (new zip checksum) into `homebrew-tap`, checks both with `brew style`, and pushes. Skipped, with a warning, when `TAP_TOKEN` is not set |
 
 Homebrew has no push. Users get the release when `brew update` pulls the
@@ -202,6 +202,9 @@ What someone without Homebrew does:
 mkdir -p /tmp/ms-release && cd /tmp/ms-release
 gh release download vX.Y.Z -R abinesh-t/macstorage
 shasum -a 256 -c SHA256SUMS          # every line: OK
+# built by the release workflow from the tag (1.1.1 onwards); install.sh runs this too
+gh attestation verify macstorage --repo abinesh-t/macstorage \
+  --signer-workflow Abinesh-T/macstorage/.github/workflows/release.yml
 unzip -q MacStorage-X.Y.Z.zip
 open MacStorage.app
 ```

@@ -1,0 +1,12 @@
+# The workflows pin every action to a commit; this proposes the updates, one
+# reviewed pull request at a time, so pinning never means falling behind.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A new release waits a week first: long enough for a hijacked one to be
+    # noticed and pulled.
+    cooldown:
+      default-days: 7

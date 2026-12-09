@@ -6,21 +6,32 @@ name: Release
 #   publish  the GitHub release: the engine, the app zip, SHA256SUMS
 #   tap      the formula and cask in abinesh-t/homebrew-tap (needs TAP_TOKEN)
 # docs/RELEASING.md lists the secrets and what each one unlocks.
+#
+# Every action is pinned to a commit: a version tag can be moved to other code,
+# and these jobs publish what people install. Dependabot proposes updates.
+# Only the publish job may write to the repository.
 
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: macos-latest
+    # id-token and attestations: to sign the provenance of what this job built.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Verify the tag matches VERSION in the script
         id: version
@@ -98,7 +109,15 @@ jobs:
           rm -f "$zip"
           ditto -c -k --keepParent dist/MacStorage.app "$zip"
 
-      - uses: actions/upload-artifact@v4
+      # A signed record that these exact files were built by this workflow from
+      # this tag. install.sh checks it with `gh attestation verify`; anyone can.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/macstorage
+            dist/MacStorage-*.zip
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release
           path: |
@@ -109,10 +128,14 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release
           path: dist
@@ -120,50 +143,60 @@ jobs:
       - name: Build checksums
         run: |
           # Taken from inside dist/ so `shasum -c` finds each file by the name
-          # people download it under.
-          cp install.sh dist/
-          (cd dist && shasum -a 256 macstorage install.sh MacStorage-*.zip) > SHA256SUMS
+          # people download it under. Only files attached to the release: a
+          # listed file nobody can download makes `shasum -c` fail.
+          (cd dist && shasum -a 256 macstorage MacStorage-*.zip) > SHA256SUMS
           cat SHA256SUMS
 
+      # gh is on the runner already: no third-party action holds the write
+      # token. Created as a draft and published once every file is attached,
+      # which an immutable release requires.
       - name: Create the release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/macstorage
-            dist/MacStorage-*.zip
-            SHA256SUMS
-          generate_release_notes: true
-          body: |
-            **Mac app**
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # Quoted heredoc: nothing in the text is expanded; the version goes
+          # in afterwards.
+          cat > notes.md <<'NOTES'
+          **Mac app**
 
-            ```bash
-            brew install --cask abinesh-t/tap/macstorage-app
-            ```
+          ```bash
+          brew install --cask abinesh-t/tap/macstorage-app
+          ```
 
-            or download `MacStorage-${{ needs.build.outputs.version }}.zip` below, unzip it and move MacStorage to Applications.
+          or download `MacStorage-@VERSION@.zip` below, unzip it and move MacStorage to Applications.
 
-            **Command line**
+          **Command line**
 
-            ```bash
-            brew install abinesh-t/tap/macstorage
-            ```
+          ```bash
+          brew install abinesh-t/tap/macstorage
+          ```
 
-            or
+          or
 
-            ```bash
-            curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
-            ```
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/abinesh-t/macstorage/main/install.sh | bash
+          ```
 
-            Already installed with Homebrew? `brew update && brew upgrade` picks this up.
+          Already installed with Homebrew? `brew update && brew upgrade` picks this up.
 
-            Verify a download with `shasum -a 256 -c SHA256SUMS`.
-            Nothing is deleted without `--apply`, and the app asks before it removes anything.
+          Verify a download with `shasum -a 256 -c SHA256SUMS`.
+          Nothing is deleted without `--apply`, and the app asks before it removes anything.
+          NOTES
+          sed -i "s/@VERSION@/$VERSION/" notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes \
+            dist/macstorage dist/MacStorage-*.zip SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" --draft=false
 
   tap:
     needs: [build, publish]
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Check for the tap token
         id: token
@@ -177,14 +210,17 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      # The token is not left in homebrew-tap/.git/config while the scripts
+      # and brew style run: only the final push is given it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.token.outputs.present == 'true'
         with:
           repository: abinesh-t/homebrew-tap
           token: ${{ secrets.TAP_TOKEN }}
           path: homebrew-tap
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: steps.token.outputs.present == 'true'
         with:
           name: release
@@ -194,6 +230,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
         run: |
           scripts/update-tap.sh "$VERSION" homebrew-tap --app-zip "dist/MacStorage-$VERSION.zip"
           brew style homebrew-tap/Formula/macstorage.rb homebrew-tap/Casks/macstorage-app.rb
@@ -205,4 +242,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula Casks
           git commit -m "macstorage $VERSION"
-          git push
+          auth=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push
