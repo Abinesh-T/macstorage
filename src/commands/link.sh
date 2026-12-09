@@ -80,10 +80,13 @@ link_one(){ # <src> <dst> <label>
 }
 
 # Copies one folder back to the internal disk and removes the drive's copy.
-unlink_one(){ # <src> <label>
-  local src="$1" label="$2" cur
+# Only a link to <dst>, the folder --link made: a link anywhere else is the
+# "elsewhere" of the listing, and its target is not ours to copy and delete.
+unlink_one(){ # <src> <dst> <label>
+  local src="$1" dst="$2" label="$3" cur
   [ -L "$src" ] || { ok "$(tilde "$src") not a link"; return 0; }
   cur=$(readlink "$src")
+  if [ "$cur" != "$dst" ]; then warn "$(tilde "$src") points elsewhere ($cur) — left alone"; return 0; fi
   printf '  %sback%s    %s <- %s\n' "$Y" "$N" "$(tilde "$src")" "$cur"
   [ "$APPLY" = 1 ] || return 0
   if reloc_busy; then err "$label is in use — quit the program using it, then try again"; return 1; fi
@@ -110,10 +113,13 @@ zshrc_block(){
   [ -f "$rc" ] && awk -v m="$m" -v e="$e" '$0==m{s=1} !s{print} $0==e{s=0}' "$rc" > "$tmp"
   # No HOMEBREW_CACHE: Homebrew downloads inside a macOS sandbox that cannot
   # read external drives, so a cache there makes installs fail.
-  { echo "$m"; echo "if [ -d \"$DEVCACHE\" ]; then"
-    echo "  export npm_config_cache=\"$DEVCACHE/npm\""
-    echo "  export YARN_CACHE_FOLDER=\"$DEVCACHE/yarn\""
-    echo "  export PIP_CACHE_DIR=\"$DEVCACHE/pip\""
+  # %q: the drive name is free text, and every new shell reads this block.
+  # Its backslash and $'…' quoting reads the same in zsh as in bash.
+  { echo "$m"
+    printf 'if [ -d %q ]; then\n' "$DEVCACHE"
+    printf '  export npm_config_cache=%q\n' "$DEVCACHE/npm"
+    printf '  export YARN_CACHE_FOLDER=%q\n' "$DEVCACHE/yarn"
+    printf '  export PIP_CACHE_DIR=%q\n' "$DEVCACHE/pip"
     echo "fi"; echo "$e"; } >> "$tmp"
   # shellcheck disable=SC2088  # a message for people to read, not a path
   mv "$tmp" "$rc" && ok "~/.zshrc block written (replaced, never duplicated)"
@@ -174,7 +180,7 @@ do_unlink(){
   hdr "RESTORE TO INTERNAL DISK"
   link_ready || return 1
   local entry
-  for entry in "${RELOCATABLE[@]}"; do reloc_fields "$entry"; unlink_one "$R_SRC" "$R_LABEL" || true; done
+  for entry in "${RELOCATABLE[@]}"; do reloc_fields "$entry"; unlink_one "$R_SRC" "$DEVCACHE/$R_NAME" "$R_LABEL" || true; done
 }
 
 # --link/--doctor/--unlink with --only: act on just the named folders. Every
@@ -193,7 +199,7 @@ link_only(){
   for ((i=0;i<ONLY_COUNT;i++)); do
     for entry in "${RELOCATABLE[@]}"; do
       reloc_fields "$entry"; [ "$R_SRC" = "${ONLY[i]}" ] || continue
-      if [ "$UNLINK" = 1 ]; then unlink_one "$R_SRC" "$R_LABEL" || failed=$((failed+1))
+      if [ "$UNLINK" = 1 ]; then unlink_one "$R_SRC" "$DEVCACHE/$R_NAME" "$R_LABEL" || failed=$((failed+1))
       else link_one "$R_SRC" "$DEVCACHE/$R_NAME" "$R_LABEL" || failed=$((failed+1)); fi
     done
   done

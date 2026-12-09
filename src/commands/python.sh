@@ -92,6 +92,11 @@ conda_envs(){
 # The installed packages of a venv as requirement lines, read from its
 # .dist-info folders, so even a venv whose Python is gone can be rebuilt.
 # pip is left out: a new venv brings its own.
+#
+# The values come from files inside the environment, and a requirements file
+# also takes options: a "Name: --index-url=…" would send every package of the
+# rebuild to another index. A line is written only when each value looks like
+# what it claims to be; anything else is skipped and named on stderr.
 venv_requirements(){
   local d name ver url
   for d in "$1"/lib/python*/site-packages/*.dist-info; do
@@ -101,11 +106,26 @@ venv_requirements(){
     case "$(printf '%s' "$name" | tr 'A-Z_' 'a-z-')" in ''|pip) continue ;; esac
     url=""
     [ -f "$d/direct_url.json" ] && url=$(sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' "$d/direct_url.json" | head -1)
+    if ! requirement_ok "$name" "$ver" "$url"; then
+      warn "skipped $(safe_name "$(basename "$d")"): its name, version or source is not a usable requirement" >&2
+      continue
+    fi
     if [ -n "$url" ] && grep -q '"editable": *true' "$d/direct_url.json"; then
       printf -- '-e %s\n' "${url#file://}"
     elif [ -n "$url" ]; then printf '%s @ %s\n' "$name" "$url"
     else printf '%s==%s\n' "$name" "$ver"; fi
   done
+}
+
+# <name> <version> <url> -> success when they form a plain requirement line:
+# a PEP 508 name, a PEP 440 version, and a source that is https, git over
+# https or a local file. Nothing may start with "-" or hold a space.
+requirement_ok(){
+  case "$1" in ''|-*|*[!A-Za-z0-9._-]*) return 1 ;; esac
+  if [ -n "$3" ]; then
+    case "$3" in *[[:space:]]*) return 1 ;; https://*|git+https://*|file:///*) return 0 ;; *) return 1 ;; esac
+  fi
+  case "$2" in ''|-*|*[!A-Za-z0-9.+!_-]*) return 1 ;; esac
 }
 
 # A Python of this major.minor version installed on the Mac, if there is one.

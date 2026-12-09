@@ -19,6 +19,19 @@ size_of(){ disk_usage -skL "$1"; }
 size_own(){ disk_usage -sk "$1"; }
 mounted(){ [ -n "$DEVCACHE" ] && [ -d "$(dirname "$DEVCACHE")" ]; }
 
+# True when <path> is a link into the drive folder --link made. Only those are
+# emptied: a cache path can also be a link someone made by hand, to Documents
+# or a project, and what it points at is not a cache. Resolved, not read raw,
+# so a relative or "devcache/../Documents" link cannot pass as one.
+links_to_devcache(){ # <path>
+  local t root
+  [ -L "$1" ] && [ -n "$DEVCACHE" ] || return 1
+  t=$(real_path "$1") || return 1
+  root=$(real_path "$DEVCACHE") || return 1
+  case "$t" in "$root"/?*) return 0 ;; esac
+  return 1
+}
+
 # device backing a path, e.g. /dev/disk3s1
 dev_of(){ df -P "$1" 2>/dev/null | awk 'NR==2{print $1}'; }
 # true if the path lives on the internal boot disk
@@ -72,13 +85,24 @@ bin_dirs(){
   done
 }
 
+# NUL-separated paths (find -print0) -> one per line. A name holding a line
+# break is dropped: every caller reads lines, and "x<newline>Documents" would
+# reach it as the relative path "Documents", deleted from wherever this runs.
+nul_lines(){
+  local f
+  while IFS= read -r -d '' f; do
+    case "$f" in *$'\n'*) continue ;; esac
+    printf '%s\n' "$f"
+  done
+}
+
 # Links directly inside <dir> whose target does not exist. A target on an
 # external disk that is not plugged in is absent, not broken, and is kept.
 dangling_in(){ # <dir>
   local l t name
   [ -d "$1" ] || return 0
   # With -L, find follows links; one it still reports as a link has no target.
-  find -L "$1" -maxdepth 1 -type l 2>/dev/null | while IFS= read -r l; do
+  find -L "$1" -maxdepth 1 -type l -print0 2>/dev/null | nul_lines | while IFS= read -r l; do
     t=$(readlink "$l")
     case "$t" in /Volumes/*) name="${t#/Volumes/}"; [ -d "/Volumes/${name%%/*}" ] || continue ;; esac
     printf '%s\n' "$l"
@@ -104,10 +128,10 @@ aged_entries(){ # <dir> <rule>
     dangling) dangling_in "$dir"; return 0 ;;
     bak:*)    bak_files "$dir" "${days#bak:}"; return 0 ;;
     # The trailing slash reads through a folder relocated with --link.
-    files:*) find "$dir/" -mindepth 1 -maxdepth 1 -type f -name "${days#files:}" -user "$(id -u)" 2>/dev/null | sed 's#//*#/#g'; return 0 ;;
-    name:*) find "$dir" -mindepth 2 -maxdepth 2 -type f -name "${days#name:}" -user "$(id -u)" 2>/dev/null; return 0 ;;
+    files:*) find "$dir/" -mindepth 1 -maxdepth 1 -type f -name "${days#files:}" -user "$(id -u)" -print0 2>/dev/null | nul_lines | sed 's#//*#/#g'; return 0 ;;
+    name:*) find "$dir" -mindepth 2 -maxdepth 2 -type f -name "${days#name:}" -user "$(id -u)" -print0 2>/dev/null | nul_lines; return 0 ;;
   esac
-  find "$dir" -mindepth 1 -maxdepth 1 -user "$(id -u)" 2>/dev/null | while IFS= read -r e; do
+  find "$dir" -mindepth 1 -maxdepth 1 -user "$(id -u)" -print0 2>/dev/null | nul_lines | while IFS= read -r e; do
     [ -L "$e" ] && continue
     case "$(basename "$e")" in com.apple.*) continue ;; esac
     [ "$e" = "$LOG_DIR" ] && continue
@@ -120,7 +144,11 @@ aged_entries(){ # <dir> <rule>
 # Bytes a row would free: the whole path, or for an age rule its stale entries.
 row_size(){ # <path> [days]
   local e kb total=0
-  [ -n "${2:-}" ] || { size_of "$1"; return; }
+  if [ -z "${2:-}" ]; then
+    # A link elsewhere is never emptied (see purge), so it frees nothing.
+    if [ -L "$1" ] && ! links_to_devcache "$1"; then echo 0; else size_of "$1"; fi
+    return
+  fi
   case "$2" in
     bak:*|files:*)                       # hundreds of small files: one stat, not a du each
       aged_entries "$1" "$2" | tr '\n' '\0' | xargs -0 stat -f %b 2>/dev/null | blocks_to_bytes; return ;;
@@ -146,6 +174,10 @@ COUNTED
 
 purge(){ # <path> [why] [days]
   local p="$1" why="${2:-}" days="${3:-}" bytes e n=0
+  if [ -z "$days" ] && [ -L "$p" ] && [ -e "$p" ] && ! links_to_devcache "$p"; then
+    warn "$(tilde "$p") is a link to $(real_path "$p") — not a macstorage drive folder, left alone"
+    return 0
+  fi
   bytes=$(row_size "$p" "$days")
   [ "$days" = dangling ] && n=$(row_count "$p" "$days")
   [ "${bytes:-0}" -eq 0 ] && [ "$n" -eq 0 ] && return 0
@@ -154,14 +186,16 @@ purge(){ # <path> [why] [days]
   else printf '  %-10s %s%s\n' "$(human "$bytes")" "$(tilde "$p")" "${why:+  ${D}# $why${N}}"; fi
   [ "$APPLY" = 1 ] || return 0
   if [ -n "$days" ]; then                    # age rule: stale entries only
+    # Only ever inside the row's own folder, whatever a rule prints: the last
+    # guard between a malformed entry and a relative or outside path.
     while IFS= read -r e; do
-      [ -n "$e" ] && rm -rf "$e" 2>/dev/null
+      case "$e" in "$p"/?*) rm -rf -- "$e" 2>/dev/null ;; esac
     done <<AGED
 $(aged_entries "$p" "$days")
 AGED
   elif [ -L "$p" ]; then                       # relocated: empty contents, keep link
-    local t; t=$(readlink "$p")
-    [ -d "$t" ] && find "$t" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null
+    local t; t=$(real_path "$p") || return 0   # resolved from the link's own folder
+    [ -d "$t" ] && find "$t" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null
   else
     rm -rf "$p" 2>/dev/null
   fi

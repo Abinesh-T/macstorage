@@ -73,6 +73,14 @@ main(){
   cheatsheet
 }
 
+# Keeps the newest 10 reports. Their names sort by date (report-YYYYmmdd-HHMMSS),
+# so the glob's own order is the age order; no `ls | xargs`, which splits names.
+prune_reports(){
+  local f all=() i
+  for f in "$CFG_DIR"/report-*.txt; do [ -f "$f" ] && all+=("$f"); done
+  for ((i=0; i<${#all[@]}-10; i++)); do rm -f -- "${all[i]}"; done
+}
+
 # Entry point: flags, saved config, then the run. A run that changes something
 # is logged (log.sh); a dry run of the cleanup is saved as a report file.
 macstorage(){
@@ -112,7 +120,7 @@ macstorage(){
   fi
   if [ -n "$report" ]; then
     printf '\nreport saved: %s\n' "$report"
-    ls -1t "$CFG_DIR"/report-*.txt 2>/dev/null | tail -n +11 | xargs rm -f 2>/dev/null
+    prune_reports
   fi
   return "$status"
 }

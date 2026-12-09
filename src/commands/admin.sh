@@ -10,12 +10,12 @@
 
 # "<id>|<label>|<command run as root>"
 ADMIN_TASKS=(
-  "logs|System log archive — macOS starts a fresh one|/usr/bin/log erase --all"
+  "logs|System log archive — every past log entry is erased (what Console and investigations read); macOS starts a fresh one|/usr/bin/log erase --all"
   "rotated|Old rotated logs in /private/var/log|/usr/bin/find /private/var/log -type f \\( -name '*.gz' -o -name '*.bz2' -o -name '*.[0-9]' \\) -delete"
   "reports|System crash and diagnostic reports older than 7 days|/usr/bin/find /Library/Logs/DiagnosticReports -type f -mtime +7 -delete"
   "updates|Downloaded macOS update files|/usr/bin/find /Library/Updates -mindepth 1 -maxdepth 1 -type d -exec /bin/rm -rf {} +"
   "installers|macOS installers — re-downloadable from the App Store|/bin/rm -rf /Applications/Install\\ macOS*.app '/macOS Install Data'"
-  "snapshots|Time Machine local snapshots|/usr/bin/tmutil deletelocalsnapshots /"
+  "snapshots|Time Machine local snapshots — the restore points kept on this Mac are deleted; backups on your backup disk stay|/usr/bin/tmutil deletelocalsnapshots /"
   "links|Commands in /usr/local/bin that point at nothing|for l in /usr/local/bin/*; do [ -L \"\$l\" ] && [ ! -e \"\$l\" ] || continue; t=\$(/usr/bin/readlink \"\$l\"); case \"\$t\" in /Volumes/*) n=\"\${t#/Volumes/}\"; [ -d \"/Volumes/\${n%%/*}\" ] || continue ;; esac; /bin/rm -f \"\$l\"; done"
 )
 admin_field(){ # <row> <1|2|3>

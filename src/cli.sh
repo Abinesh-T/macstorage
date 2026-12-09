@@ -173,7 +173,8 @@ ${B}BEFORE RUNNING --apply${N}
 ${B}WHAT THIS WILL NEVER DELETE${N}
   Documents, Photos, Music, Downloads, Desktop, app settings, browser profiles,
   saved passwords, iPhone backups, or anything outside the manifest printed by
-  --pick. It makes no network connections and collects no data.
+  --pick. It collects no data, and makes no network connections except
+  --venvs --rebuild, which downloads the packages an environment had.
 
 ${B}FILES${N}
   ~/.config/macstorage/config          remembered --link target
@@ -237,12 +238,20 @@ esac
 # A --link target given on the command line is remembered; otherwise the last
 # remembered one is used.
 load_config(){
-  mkdir -p "$CFG_DIR"
+  # Reports list every path, app and drive: for this account only (see umask
+  # in macstorage()); chmod repairs a folder an older version made 755.
+  mkdir -p "$CFG_DIR" && chmod 700 "$CFG_DIR" 2>/dev/null
   if [ -n "$LINK_ROOT" ]; then
+    case "$LINK_ROOT" in *$'\n'*) printf '%s--link: a drive path cannot contain a line break%s\n' "$R" "$N"; exit 2 ;; esac
+    case "$LINK_ROOT" in /*) ;; *) LINK_ROOT="$PWD/$LINK_ROOT" ;; esac
     LINK_ROOT="${LINK_ROOT%/}"; printf 'LINK_ROOT=%s\n' "$LINK_ROOT" > "$CFG_FILE"
   elif [ -f "$CFG_FILE" ]; then
-    # shellcheck source=/dev/null  # the saved settings, written by the line above
-    . "$CFG_FILE"; LINK_ROOT="${LINK_ROOT:-}"
+    # Read as data, never run: a drive name is free text, and one called
+    # "Backup$(…)" or just "My Passport" broke the old `. config`. This also
+    # reads the unquoted line 1.0 and 1.1 wrote. Absolute paths only.
+    LINK_ROOT=$(sed -n '/^LINK_ROOT=/{s///;p;q;}' "$CFG_FILE")
+    case "$LINK_ROOT" in \"*\") LINK_ROOT="${LINK_ROOT#\"}"; LINK_ROOT="${LINK_ROOT%\"}" ;; esac
+    case "$LINK_ROOT" in /*) ;; *) LINK_ROOT="" ;; esac
   fi
   DEVCACHE="${LINK_ROOT:+$LINK_ROOT/devcache}"
 }

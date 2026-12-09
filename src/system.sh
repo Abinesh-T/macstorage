@@ -121,7 +121,7 @@ ROWS
 # editors' state.vscdb.backup is left to its own level 1 rule.
 bak_files(){ # <dir> <days>
   find "$1" -type f \( -name '*.bak' -o -name '*.old' -o -name '*.backup' -o -name '*.orig' \) \
-       ! -name 'state.vscdb.backup' -user "$(id -u)" -mtime +"$2" 2>/dev/null
+       ! -name 'state.vscdb.backup' -user "$(id -u)" -mtime +"$2" -print0 2>/dev/null | nul_lines
 }
 
 # true if nothing installed seems to use an app folder of this name. Folder

@@ -33,6 +33,9 @@ app_info(){ # <app path>
   for d in "${APP_DIRS[@]}"; do [ -n "$parent" ] && [ "$parent" = "$(real_path "$d")" ] && inside=1; done
   [ "$inside" = 1 ] || { A_WHY="only apps directly inside ${APP_DIRS[*]} can be uninstalled"; return 1; }
   A_NAME=$(basename "$app" .app)
+  # The name is substituted into paths below too: "..app" would make it ".",
+  # and ~/Library/Caches/@NAME@ the whole Caches folder.
+  case "$A_NAME" in ''|.|..|*$'\n'*) A_WHY="the app's name cannot be used to find its files"; return 1 ;; esac
   A_ID=$(plist_value "$app/Contents/Info.plist" CFBundleIdentifier)
   # The identifier is substituted into paths below, so it must look like one.
   case "$A_ID" in

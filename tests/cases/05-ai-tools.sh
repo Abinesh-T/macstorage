@@ -71,7 +71,7 @@ has   "$out" "Cursor is uninstalled";                 check "--find flags leftov
 has   "$out" "Gemini CLI is installed but idle";      check "--find flags an idle installed CLI" $?
 has   "$out" "npm uninstall -g @google/gemini-cli";   check "--find derives the npm uninstall command" $?
 has   "$out" "Windsurf is installed but idle";        check "--find flags an idle installed IDE" $?
-has   "$out" "rm -rf \"$SANDBOX/Applications/Windsurf.app\""; check "--find prints the app removal command" $?
+has   "$out" "rm -rf $SANDBOX/Applications/Windsurf.app"; check "--find prints the app removal command" $?
 hasnt "$out" "rm -rf \"$SANDBOX/.claude\"";           check "--find offers no command for a tool in use" $?
 has   "$out" "versions/1.0.0";                        check "--find lists an old Claude Code build" $?
 hasnt "$out" "rm -rf \"$SANDBOX/.local/share/claude/versions/2.0.0\""; check "--find never offers the live Claude Code build" $?

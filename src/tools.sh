@@ -36,16 +36,16 @@ tool_uninstall_cmd(){ # <binary or app path>
   local bin="$1" real pkg
   real=$(readlink "$bin" 2>/dev/null) || real="$bin"
   case "$real" in
-    *.app) printf 'rm -rf "%s"' "$bin" ;;
+    *.app) printf 'rm -rf %s' "$(shq "$bin")" ;;
     */node_modules/*)
       pkg="${real#*/node_modules/}"
       case "$pkg" in @*) pkg=$(printf '%s' "$pkg" | cut -d/ -f1-2) ;; *) pkg="${pkg%%/*}" ;; esac
-      printf 'npm uninstall -g %s' "$pkg" ;;
-    */Cellar/*)   pkg="${real#*/Cellar/}";   printf 'brew uninstall %s' "${pkg%%/*}" ;;
-    */Caskroom/*) pkg="${real#*/Caskroom/}"; printf 'brew uninstall --cask %s' "${pkg%%/*}" ;;
+      printf 'npm uninstall -g %s' "$(shq "$pkg")" ;;
+    */Cellar/*)   pkg="${real#*/Cellar/}";   printf 'brew uninstall %s' "$(shq "${pkg%%/*}")" ;;
+    */Caskroom/*) pkg="${real#*/Caskroom/}"; printf 'brew uninstall --cask %s' "$(shq "${pkg%%/*}")" ;;
     # Claude Code's native installer: the launcher is a link into versions/
-    */share/claude/versions/*) printf 'rm -rf "%s" "%s"' "$bin" "${real%/versions/*}" ;;
-    *) printf 'rm "%s"' "$bin" ;;
+    */share/claude/versions/*) printf 'rm -rf %s %s' "$(shq "$bin")" "$(shq "${real%/versions/*}")" ;;
+    *) printf 'rm %s' "$(shq "$bin")" ;;
   esac
 }
 

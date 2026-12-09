@@ -49,7 +49,10 @@ log_write(){
   {
     printf '==== %s | %s | %s | %ss\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${MACSTORAGE_CALLER:-terminal}" "$result" "$2"
     printf '$ %s\n' "$RUN_CMD"
-    sed $'s/\033\\[[0-9;]*[A-Za-z]//g' "$3"
+    # Colours stripped, other control characters shown as "?", and an output
+    # line that starts like an entry header indented: names printed by the
+    # run come from disk, and must not be able to add a fake entry.
+    sed -e $'s/\033\\[[0-9;]*[A-Za-z]//g' -e 's/^====/ ====/' "$3" | LC_ALL=C tr '\000-\010\013-\037\177' '?'
     echo
   } > "$entry"
   cat "$entry" >> "$LOG_FILE" || printf 'macstorage: cannot write %s — this run was not logged\n' "$LOG_FILE" >&2

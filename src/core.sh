@@ -33,24 +33,45 @@ err(){  printf '  %sfail%s    %s\n' "$R" "$N" "$1"; }
 human(){ awk -v b="${1:-0}" 'BEGIN{s="B KB MB GB TB";split(s,u," ");i=1;
          while(b>=1024&&i<5){b/=1024;i++} printf (i==1?"%d %s":"%.1f %s"),b,u[i]}'; }
 tilde(){ case "$1" in "$H"/*) printf '~%s' "${1#$H}" ;; *) printf '%s' "$1" ;; esac; }
+# <word> -> the word as it must be typed into bash or zsh: as-is when it holds
+# only characters neither shell reads specially, otherwise in single quotes.
+# Every command macstorage suggests quotes names this way: inside double
+# quotes a file called "invoice$(…).dmg" would run when the suggestion is
+# pasted. No "=" in the plain set: zsh expands a word starting with one.
+shq(){
+  case "$1" in
+    ''|*[!A-Za-z0-9@%+:,./_-]*) local q="'\\''"; printf "'%s'" "${1//\'/$q}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+# <text> -> the text with control characters shown as "?", for printing names
+# found on disk: an escape sequence in a name could rewrite the line around it.
+safe_name(){ printf '%s' "$1" | LC_ALL=C tr '\000-\037\177' '?'; }
 
-# <pgrep -f pattern> -> success when a program whose command line matches is
-# running. File tools that only read the folder are not "using" it: another
-# macstorage scan measuring the same path with du/find/stat must not block a move.
+# <text> -> success when a program whose command line contains that text is
+# running. Fixed text, not a pattern: callers pass folder paths, and a name
+# like "proj (v2)" read as a regular expression no longer matches itself.
+# File tools that only read the folder are not "using" it: another macstorage
+# scan measuring the same path with du/find/stat must not block a move.
 # MACSTORAGE_PROC_TAG is the test seam: when set, only processes carrying it
 # count, so a real Gradle daemon on the test machine cannot change a result.
 in_use(){
-  local pid name
-  for pid in $(pgrep -f "$1" 2>/dev/null); do
+  local pid args name procs
+  procs=$(ps -axo pid=,args= 2>/dev/null)   # captured first: no pipe for pipefail to trip on
+  while read -r pid args; do
+    case "$args" in *"$1"*) ;; *) continue ;; esac
+    [ "$pid" = "$$" ] && continue
+    if [ -n "${MACSTORAGE_PROC_TAG:-}" ]; then
+      case "$args" in *"$MACSTORAGE_PROC_TAG"*) ;; *) continue ;; esac
+    fi
     # The program's own name: ps reports a path, or for a process started
     # with a custom argv[0] the whole command line ("du -sk /path").
     name=$(ps -o comm= -p "$pid" 2>/dev/null); name=${name%% *}; name=${name##*/}
-    case "$name" in ''|du|find|stat|rsync|ls) continue ;; esac
-    if [ -n "${MACSTORAGE_PROC_TAG:-}" ]; then
-      case "$(ps -o args= -p "$pid" 2>/dev/null)" in *"$MACSTORAGE_PROC_TAG"*) ;; *) continue ;; esac
-    fi
+    case "$name" in ''|du|find|stat|rsync|ls|ps) continue ;; esac
     return 0
-  done
+  done <<PROCS
+$procs
+PROCS
   return 1
 }
 

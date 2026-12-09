@@ -64,7 +64,8 @@ one file and you have read the whole program's deletion surface.
 | 4 | `--max` | Simulator app data. Needs `--yes` as well as `--apply` | Loses simulator state |
 
 **No network. No telemetry. No background agent.** The script makes no
-outbound connections and installs nothing that runs on a timer.
+outbound connections (except `--venvs --rebuild`, which runs pip or uv to
+download an environment's packages) and installs nothing that runs on a timer.
 `grep -c curl "$(command -v macstorage)"` returns zero.
 
 **Never touched, at any level:** Documents, Desktop, Downloads, Photos, Music,
